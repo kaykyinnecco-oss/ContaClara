@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/auth-origin";
 import { backend } from "@/lib/backend";
 import { cookies } from "next/headers";
 import { z } from "zod";
@@ -8,15 +9,12 @@ const form = z.object({
   remember: z.boolean(),
 });
 export async function POST(req: Request) {
-  const origin =
-    (process.env.NODE_ENV === "production" &&
-    !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.get("host") || "")
-      ? "https://"
-      : "http://") + req.headers.get("host");
+  const origin = siteOrigin(req.headers.get("host"));
   const invalid = (message = "Confira os dados e tente de novo.") =>
     Response.json({ message }, { status: 400 });
   if (
     req.headers.get("origin") !== origin ||
+    req.headers.get("host") !== new URL(origin).host ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return invalid();

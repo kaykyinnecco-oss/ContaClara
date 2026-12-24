@@ -66,7 +66,7 @@ const browser = await chromium.launch({
   channel: process.env.CHANNEL || "chrome",
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(6000);
   const click = (s) =>
     page.getByRole("button", { name: s, exact: true }).click();
@@ -83,17 +83,32 @@ try {
     }
   }
   await page.goto(base + "/entrar");
-  const invite = async () =>
+  const fixtureToken = [
+    { alg: "HS256", typ: "JWT" },
+    { sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 },
+    randomUUID(),
+  ]
+    .map((v) => Buffer.from(JSON.stringify(v)).toString("base64url"))
+    .join(".");
+  const access = { access_token: fixtureToken, refresh_token: randomUUID() };
+  const invite = () =>
     page.request.post(base + "/api/invite", {
-      headers: { origin: "https://localhost:3194" },
-      data: { token_hash: randomUUID() },
+      headers: { origin: base },
+      data: access,
     });
   enabled = true;
   user.email_confirmed_at = null;
   assert.equal((await invite()).status(), 403);
   user.email_confirmed_at = new Date().toISOString();
-  assert.equal((await invite()).status(), 200);
   await page.goto(base + "/entrar?nova=1");
+  await page.getByText("Recuperar senha", { exact: true }).waitFor();
+  await page.goto(base + "/entrar");
+  await page.getByText("Esqueci minha senha").waitFor();
+  await page.goto(
+    base + "/entrar#" + new URLSearchParams({ ...access, type: "recovery" }),
+  );
+  await page.waitForURL("**/entrar?nova=1");
+  assert.equal(await page.evaluate(() => location.hash), "");
   await page.locator("input[name=password]").fill(randomUUID());
   await click("Criar nova senha");
   await page.waitForURL("**/app");
@@ -155,10 +170,23 @@ try {
     .find((x) => x.pathname === "/auth/v1/recover")
     .searchParams.get("redirect_to");
   assert.equal(link, base + "/auth/callback?recuperar=1");
+  assert.ok(
+    (await page.context().cookies()).some(
+      (c) => c.name.includes("code-verifier") && c.httpOnly,
+    ),
+  );
+  await page.setViewportSize({ width: 360, height: 820 });
   await page.goto(link + "&code=" + randomUUID());
   await page.locator("input[name=password]").fill(randomUUID());
   await click("Criar nova senha");
   await page.waitForURL("**/app");
+  await page.getByText("Minha assinatura").waitFor();
+  await click("Meu acesso");
+  await click("Sair");
+  await page.waitForURL("**/entrar");
+  await page.goto(base + "/auth/callback?recuperar=1&error=access_denied");
+  await page.getByText(/Esse link venceu/).waitFor();
+  assert.equal(await page.locator("input[name=password]").count(), 0);
   console.log(
     "OK contrato local de convite, cadastro, login, simulação, revogação, bloqueio, saída e recuperação",
   );

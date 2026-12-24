@@ -1,26 +1,33 @@
 import { Brand } from "@/components/common";
-import Invite from "./invite";
-import { previewProof } from "@/lib/access";
 import Login from "./login";
 import { backend } from "@/lib/backend";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { siteOrigin } from "@/lib/auth-origin";
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
   const q = await searchParams;
+  const host = (await headers()).get("host");
+  const origin = siteOrigin(host);
+  if (host !== new URL(origin).host)
+    redirect(origin + "/entrar" + (q.recuperar === "1" ? "?recuperar=1" : ""));
   const db = await backend(undefined, true);
-  if (!q.nova && (await db.auth.getUser()).data.user) redirect("/app");
+  const user = (await db.auth.getUser()).data.user;
+  if (!q.nova && user && !q.erro && !q.recuperar) redirect("/app");
+  const change = q.nova === "1" && !!user?.email_confirmed_at;
+  const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
       <Brand />
-      <Login initial={q.nova ? "change" : "login"} error={!!q.erro} />
-      {previewProof(process.env) && !q.nova && (
-        <div className="card" style={{ width: "min(440px,100%)" }}>
-          <Invite host={new URL(process.env.SUPABASE_URL!).origin} />
-        </div>
-      )}
+      <Login
+        initial={
+          change ? "change" : q.recuperar === "1" || error ? "reset" : "login"
+        }
+        error={error}
+      />
     </main>
   );
 }

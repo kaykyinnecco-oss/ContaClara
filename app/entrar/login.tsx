@@ -21,7 +21,7 @@ export default function Login({
     [busy, wait] = useState(false),
     [msg, say] = useState(
       error
-        ? "O link expirou ou foi aberto em outro navegador. Solicite outro."
+        ? "Esse link venceu ou foi aberto em outro navegador. Peça um novo e abra no mesmo navegador."
         : "",
     ),
     [sent, setSent] = useState(false);
@@ -67,8 +67,8 @@ export default function Login({
       <h1>{sent ? "Confira seu e-mail" : titles[mode]}</h1>
       {sent ? (
         <p>
-          Se o endereço puder receber o link, abra a mensagem neste navegador
-          para{" "}
+          Se o envio estiver disponível, abra o link mais recente no mesmo
+          navegador em que fez o pedido para{" "}
           {mode === "signup" ? "confirmar sua conta" : "redefinir sua senha"}.
           Confira também o spam.
         </p>

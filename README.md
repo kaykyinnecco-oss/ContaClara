@@ -11,7 +11,7 @@ Aplicativo PWA para interpretar faturas solares residenciais. Next.js App Router
 
 ## Prévia protegida
 
-A prévia exige a autenticação do host e a sessão confirmada no Supabase. Para um convite, abra /entrar no navegador autenticado no host, copie o link original do e-mail sem abri-lo e use **Recebi um convite**. A validação pelo SDK no servidor permite definir a senha sem passar o código pelo redirecionamento do host. O token tem uso único e deve ficar fora de logs e mensagens. Uma conta comum permanece bloqueada até ter assinatura ativa.
+A prévia exige a autenticação do host e a sessão confirmada no Supabase. Abra /entrar?recuperar=1 no navegador autenticado no host. Peça a recuperação e abra o link mais recente no mesmo navegador. Convites e recuperações diretas do titular também são processados automaticamente na prévia, com validação no servidor. O token tem uso único e deve ficar fora de logs e mensagens. Uma conta comum permanece bloqueada até ter assinatura ativa.
 
 O acesso excepcional é desligado por padrão. Exige VERCEL_ENV igual a preview, CC_PREVIEW_PROOF aleatório de 64 caracteres apenas no servidor da prévia e o registro privado com os resumos SHA-256 do segredo e do e-mail em minúsculas, UUID da conta convidada e enabled ativo. A confirmação é obrigatória. Sem UUID prévio, o gatilho permite uma única vinculação na confirmação. Para revogar, execute `update cc_private.preview set enabled=false where singleton` como operador e remova o segredo do host. A RPC e as políticas do histórico conferem a condição a cada chamada. A simulação é separada do histórico. Não configure LOCAL_REVIEW no host.
 
@@ -34,7 +34,7 @@ Com Chrome instalado, execute `pnpm review` na raiz. A janela aberta tem uma cre
 
 ## Autenticação e proteção
 
-Configure Site URL no painel Auth do Supabase e autorize exatamente `https://SEU-HOST/auth/callback` e `https://SEU-HOST/auth/callback?recuperar=1`. Para desenvolvimento permita os mesmos caminhos em http://localhost:3000. Para uma prévia privada inclua os dois caminhos do endereço estável autorizado. Mantenha a confirmação de e-mail obrigatória. Configure SMTP próprio para clientes externos e valide remetente, limites e entrega. Abra os links no mesmo navegador usado para o pedido, pois o retorno usa PKCE.
+Configure Site URL no painel Auth do Supabase e autorize exatamente `https://SEU-HOST/auth/callback` e `https://SEU-HOST/auth/callback?recuperar=1`. Para desenvolvimento permita os mesmos caminhos em http://localhost:3000. Para a prévia privada, fixe CC_SITE_URL no servidor com a origem HTTPS estável e use o mesmo valor no Site URL do Supabase. Inclua os dois caminhos nessa origem e também /entrar na lista de retornos. Não use o endereço temporário de cada deploy. Mantenha a confirmação de e-mail obrigatória. Configure SMTP próprio para clientes externos e valide remetente, limites e entrega. Abra os links no mesmo navegador usado para o pedido, pois o retorno usa PKCE.
 
 A leitura do PDF é local. O servidor obtém a identidade pelo Supabase e consulta a assinatura sujeita a RLS antes de validar os campos. A sessão não autoriza por metadados. O histórico só é salvo a pedido e usa como chave titular, código derivado da instalação e mês. A aplicação não usa o cache offline para guardar dados. Tabelas financeiras não permitem alteração pelo cliente. O aviso informativo do advisor sobre payment_events sem política é intencional, pois não há acesso de clientes.
 
