@@ -38,7 +38,7 @@ import {
   ArrowLeft,
 } from "lucide-react";
 import Link from "next/link";
-type Session = { paid: boolean; id: string; local: boolean };
+type Session = { paid: boolean; id: string; local: boolean; owner: boolean };
 type Panel =
   | "Ajuda"
   | "Meu acesso"
@@ -351,6 +351,7 @@ export default function Workspace({ price }: { price?: number }) {
     [compatible, confirm] = useState(false),
     [target, remove] = useState<Bill>(),
     [shared, share] = useState("");
+  const [example, setExample] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null),
     started = useRef(false);
   function show(p: Panel) {
@@ -361,6 +362,7 @@ export default function Workspace({ price }: { price?: number }) {
     say("");
     setBill(undefined);
     select(s);
+    setExample(false);
     remember(!!s);
     confirm(false);
     dialog.current?.close();
@@ -421,7 +423,29 @@ export default function Workspace({ price }: { price?: number }) {
     }
     void init();
   }, []);
+  async function simulate() {
+    say("");
+    wait("Preparando exemplo…");
+    try {
+      const result = await request({ action: "example" });
+      select(result.current);
+      setExample(true);
+      remember(false);
+      window.scrollTo(0, 0);
+    } catch (e) {
+      fail(e);
+    } finally {
+      wait("");
+    }
+  }
   async function analyze(b: Bill) {
+    if (example) {
+      say(
+        "A simulação usa geração fixa de 420 kWh e não altera seu histórico.",
+      );
+      window.scrollTo(0, 0);
+      return;
+    }
     say("");
     wait("Conferindo o ciclo e os créditos…");
     try {
@@ -461,6 +485,7 @@ export default function Workspace({ price }: { price?: number }) {
   async function send() {
     if (!current) return;
     const text =
+      (example ? "Simulação fictícia · " : "") +
       titleMonth(current.bill.month) +
       " · " +
       money(current.bill.total) +
@@ -554,6 +579,11 @@ export default function Workspace({ price }: { price?: number }) {
             </section>
           ) : current ? (
             <>
+              {example && (
+                <p className="notice">
+                  Simulação fictícia · Não entra no histórico
+                </p>
+              )}
               <Answer
                 key={current.bill.month + current.bill.unit}
                 data={current}
@@ -581,7 +611,10 @@ export default function Workspace({ price }: { price?: number }) {
                 Imprimir relatório ou salvar PDF
               </button>
               <aside className="print">
-                <h2>Relatório mensal · Enel Rio</h2>
+                <h2>
+                  {example ? "Simulação fictícia" : "Relatório mensal"} · Enel
+                  Rio
+                </h2>
                 <p>
                   Leitura de {date(current.bill.start)} a{" "}
                   {date(current.bill.end)}
@@ -671,6 +704,11 @@ export default function Workspace({ price }: { price?: number }) {
               </section>
             )
           ))}
+        {session?.owner && !example && !bill && !busy && (
+          <button className="link" onClick={simulate}>
+            Testar com exemplo
+          </button>
+        )}
         {session && (
           <nav className="bottom">
             {session.paid && (
@@ -717,11 +755,13 @@ export default function Workspace({ price }: { price?: number }) {
               <p>
                 {session?.local
                   ? "Revisão local"
-                  : session?.paid
-                    ? "Assinatura ativa"
-                    : "Assinatura pendente"}
+                  : session?.owner
+                    ? "Acesso privado de avaliação"
+                    : session?.paid
+                      ? "Assinatura ativa"
+                      : "Assinatura pendente"}
               </p>
-              {session?.paid && (
+              {session?.paid && !session.owner && (
                 <small>Plano mensal · {price && money(price)}</small>
               )}
               <button className="link" onClick={() => show("Assinatura")}>

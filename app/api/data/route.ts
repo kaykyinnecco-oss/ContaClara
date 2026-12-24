@@ -16,12 +16,18 @@ const requestSchema = z.discriminatedUnion("action", [
     compatible: z.literal(true),
   }),
   z.strictObject({ action: z.literal("history") }),
+  z.strictObject({ action: z.literal("example") }),
 ]);
 const localBills = new Map(family.map((b) => [b.unit + b.month, b]));
 export async function GET() {
   const a = await account();
   return a
-    ? json({ paid: a.paid, id: a.paid ? a.id : undefined, local: a.local })
+    ? json({
+        paid: a.paid,
+        id: a.paid ? a.id : undefined,
+        local: a.local,
+        owner: a.owner,
+      })
     : json({}, { status: 401 });
 }
 export async function POST(req: Request) {
@@ -39,6 +45,10 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({}, { status: 400 });
   const body = parsed.data,
     { db, id, local } = a;
+  if (body.action === "example") {
+    if (!a.owner && !local) return json({}, { status: 403 });
+    return json({ current: explain(family[2], family[1], rule) });
+  }
   const failed = () => json({}, { status: 503 });
   if (body.action === "remove") {
     if (local) localBills.delete(body.unit + body.month);
@@ -86,6 +96,8 @@ export async function POST(req: Request) {
   let current: Bill | undefined;
   if (body.action === "analyze") {
     current = body.bill;
+    if (!local && current.unit === family[0].unit)
+      return json({}, { status: 400 });
     if (local && current.unit === family[0].unit) {
       const mock = family.find((m) => m.month === body.bill.month);
       if (
