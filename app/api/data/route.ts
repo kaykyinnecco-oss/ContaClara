@@ -1,6 +1,13 @@
 import { account } from "@/lib/backend";
 import { schema, ruleSchema, explain, type Bill, type Rule } from "@/lib/bill";
 import { z } from "zod";
+import {
+  memorySchema,
+  national,
+  type Memory,
+  type Rates,
+  type Provider,
+} from "@/lib/national";
 import { family, rule } from "@/tests/family";
 const json = Response.json.bind(Response);
 const requestSchema = z.discriminatedUnion("action", [
@@ -17,7 +24,9 @@ const requestSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({ action: z.literal("history") }),
   z.strictObject({ action: z.literal("example") }),
+  z.strictObject({ action: z.literal("catalog") }),
 ]);
+const localMemory = new WeakMap<Bill, Memory>();
 const localBills = new Map(family.map((b) => [b.unit + b.month, b]));
 export async function GET() {
   const a = await account();
@@ -49,6 +58,27 @@ export async function POST(req: Request) {
     if (!a.owner && !local) return json({}, { status: 403 });
     return json({ current: explain(family[2], family[1], rule) });
   }
+  if (body.action === "catalog") {
+    if (local) {
+      const { catalog } = await import("@/tests/data/aneel.json");
+      return json(
+        Object.entries(catalog).map(([cnpj, { agency }]) => ({ cnpj, agency })),
+      );
+    }
+    const { data, error } = await db
+      .from("energy_catalog")
+      .select("cnpj,agency");
+    if (error) return json({}, { status: 503 });
+    return json(
+      (data as Provider[]).map(
+        ({ cnpj, agency: { name, alias, legal, uf, names } }) => ({
+          cnpj,
+          agency: { name, alias, legal, uf, names },
+        }),
+      ),
+    );
+  }
+  const memories = local ? localMemory : new WeakMap<Bill, Memory>();
   const failed = () => json({}, { status: 503 });
   if (body.action === "remove") {
     if (local) localBills.delete(body.unit + body.month);
@@ -80,7 +110,10 @@ export async function POST(req: Request) {
     ]);
     if (history.error || tariffs.error) return failed();
     for (const row of history.data) {
-      const x = schema.safeParse(row.fields);
+      const { calculation, ...rest } = row.fields ?? {};
+      const x = schema.safeParse(rest);
+      const old = memorySchema.safeParse(calculation);
+      if (x.success && old.success) memories.set(x.data, old.data);
       if (
         x.success &&
         x.data.unit === row.unit_hash &&
@@ -111,22 +144,64 @@ export async function POST(req: Request) {
         return json({}, { status: 400 });
       current = { ...mock, generation: body.bill.generation };
     }
+    if (current.cnpj && current.unit !== family[0].unit) {
+      let rates: Rates | undefined;
+      if (local) {
+        const source = await import("@/tests/data/aneel.json");
+        const cat = source.catalog[current.cnpj as keyof typeof source.catalog];
+        if (!cat) return json({}, { status: 400 });
+        current.distributor = cat.agency.name;
+        rates = {
+          cnpj: current.cnpj,
+          version: source.version,
+          b1: cat.b1,
+          flags: source.flags as unknown as Rates["flags"],
+        };
+      } else {
+        const [catalog, flags] = await Promise.all([
+          db
+            .from("energy_catalog")
+            .select("cnpj,agency,version,b1")
+            .eq("cnpj", current.cnpj)
+            .single(),
+          db.from("energy_flags").select("version,flags").single(),
+        ]);
+        if (
+          !catalog.data ||
+          !flags.data ||
+          catalog.data.version !== flags.data.version
+        )
+          return failed();
+        current.distributor = catalog.data.agency.name;
+        rates = { ...catalog.data, flags: flags.data.flags };
+      }
+      memories.set(current, national(current, rates));
+    } else if (!local && !current.cnpj) {
+      // Older saved accounts can still be reopened, without guessing a national tariff.
+      if (
+        !bills.some(
+          (b) => b.unit === current!.unit && b.month === current!.month,
+        )
+      )
+        return json({}, { status: 400 });
+    }
     if (body.save) {
       const b = current,
         row = bills.find((o) => o.unit === b.unit && o.month === b.month);
       if (local) localBills.set(b.unit + b.month, b);
       else {
+        const fields = { ...b, calculation: memories.get(b) };
         const table = db.from("summaries");
         const op = row
           ? table
-              .update({ fields: b })
+              .update({ fields })
               .eq("user_id", id)
               .eq("unit_hash", b.unit)
               .eq("month", b.month + "-01")
           : table.insert({
               unit_hash: b.unit,
               month: b.month + "-01",
-              fields: b,
+              fields,
             });
         if ((await op.select("month").single()).error) return failed();
       }
@@ -147,7 +222,8 @@ export async function POST(req: Request) {
     return explain(
       b,
       bills.find((o) => o.unit === b.unit && o.month < b.month),
-      valid.length === 1 ? valid[0] : undefined,
+      !b.cnpj && valid.length === 1 ? valid[0] : undefined,
+      memories.get(b),
     );
   }
   return json({

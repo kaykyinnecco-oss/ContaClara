@@ -1,4 +1,5 @@
-import { schema, type Charge } from "./bill";
+import type { Provider } from "./national";
+import { schema, type Bill, type Charge } from "./bill";
 export type Fragment = { str: string; transform: number[] };
 export function rows(items: Fragment[]) {
   const lines: { y: number; parts: Fragment[] }[] = [];
@@ -23,7 +24,7 @@ export const decimal = (s: string) =>
 const iso = (s: string) => s.split("/").reverse().join("-");
 const br = /\d{2}\/\d{2}\/20\d\d/g;
 const invalid =
-  "Não encontrei todos os dados. Use a fatura digital completa da Enel Rio.";
+  "Não encontrei todos os dados. Confira os campos com sua fatura.";
 const mapping: [RegExp, Charge][] = [
   [
     /^(?:ENERGIA ATIVA (?:FORNECIDA|CONSUMIDA)|CONSUMO (?:DE ENERGIA|TE)|ENERGIA (?:TE|NAO COMPENSADA)|CREDITO TE)/,
@@ -40,7 +41,22 @@ const mapping: [RegExp, Charge][] = [
   [/^TRIBUTOS ADICIONAIS/, "tax"],
   [/^(MULTA|JUROS|OUTROS|AJUSTE|CORRECAO)/, "other"],
 ];
-export async function parse(lines: string[], owner: string) {
+export type Draft = Partial<Bill> & { warning?: string };
+export async function hashUnit(owner: string, id: string) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(owner + ":" + id.replace(/\D/g, "")),
+  );
+  return Array.from(new Uint8Array(bytes), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
+}
+export async function parse(
+  lines: string[],
+  owner: string,
+  providers: Provider[] = [],
+  partial = false,
+): Promise<Draft> {
   const a = lines.map((l) =>
     l
       .normalize("NFD")
@@ -54,17 +70,36 @@ export async function parse(lines: string[], owner: string) {
     throw Error(
       "Este PDF parece digitalizado. Baixe a versão com texto selecionável.",
     );
-  if (
-    !/ENEL (?:DISTRIBUICAO )?RIO\b|AMPLA ENERGIA E SERVICOS/.test(all) ||
-    !/\bB1\b/.test(all) ||
-    !/\bRESIDENCIAL\b/.test(all) ||
-    /RATEIO|GERACAO COMPARTILHADA|BATERIA|BAIXA RENDA|TARIFA BRANCA/.test(all)
-  )
-    throw Error(
-      "Use uma conta residencial B1 convencional da Enel Rio, de um imóvel sem bateria nem rateio.",
-    );
+  const rio = /ENEL (?:DISTRIBUICAO )?RIO\b|AMPLA ENERGIA E SERVICOS/.test(all);
+  const light = /LIGHT (?:SESA|SERVICOS DE ELETRICIDADE|S\.?A\.?)/.test(all);
+  const cnpjs = (
+    all.match(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g) || []
+  ).map((v) => v.replace(/\D/g, ""));
+  const matches = providers.filter((p) => cnpjs.includes(p.cnpj));
+  const cnpj =
+    matches.length === 1
+      ? matches[0].cnpj
+      : matches.length
+        ? undefined
+        : rio
+          ? "33050071000158"
+          : light
+            ? "60444437000146"
+            : undefined;
+  const provider = providers.find((p) => p.cnpj === cnpj);
+  const other = /BAIXA RENDA|TARIFA BRANCA|TARIFA SOCIAL|DESCONTO SOCIAL/.test(
+    all,
+  );
+  const household = /\bB1\b/.test(all) && /\bRESIDENCIAL\b/.test(all);
+  if (!partial && (!cnpj || !household || other))
+    throw Error("Use uma fatura residencial B1 reconhecida.");
+  const profile = /RATEIO|GERACAO COMPARTILHADA/.test(all)
+    ? "shared"
+    : /BATERIA/.test(all)
+      ? "battery"
+      : undefined;
   const id = all.match(
-    /(?:INSTALACAO(?: *\/ *UNID\.? CONSUMIDORA)?|UNIDADE CONSUMIDORA)\s*[:#]?\s*([\d.-]{4,24})/,
+    /(?:INSTALACAO(?: *\/ *UNID\.? CONSUMIDORA)?|UNIDADE CONSUMIDORA|CODIGO DA INSTALACAO|N[ºO° ]* DA INSTALACAO|NUMERO DA INSTALACAO|CODIGO DO IMOVEL)\s*[:#]?\s*([\d.-]{4,24})/,
   )?.[1];
   const ref =
     all.match(
@@ -72,7 +107,7 @@ export async function parse(lines: string[], owner: string) {
     ) || all.match(/\b([A-Z]{3}|\d\d)\/(20\d\d)\s+(?:(?:R\$ )?[\d,.]+|\d\d\/)/);
   const total =
     all.match(
-      /(?:TOTAL A PAGAR|VALOR (?:DA FATURA|A PAGAR)|TOTAL DA CONTA)\s*:?\s*(?:R\$\s*)?([\d.]+,\d\d)\b/,
+      /(?:TOTAL A PAGAR|VALOR (?:DA FATURA|A PAGAR)|TOTAL DA CONTA|VALOR DA CONTA|TOTAL A PAGAR EM REAIS)\s*:?\s*(?:R\$\s*)?([\d.]+,\d\d)\b/,
     )?.[1] ??
     a
       .find((l) =>
@@ -84,9 +119,10 @@ export async function parse(lines: string[], owner: string) {
       .find((l) => /PERIODO|LEITURA/.test(l) && (l.match(br)?.length ?? 0) >= 2)
       ?.match(br) ??
     a[a.findIndex((l) => /LEITURA ANTERIOR.*ATUAL/.test(l)) + 1]?.match(br);
-  if (!id || !ref || !total || !cycle || cycle.length < 2) throw Error(invalid);
+  const incomplete = !id || !ref || !total || !cycle || cycle.length < 2;
+  if (!partial && incomplete) throw Error(invalid);
   const mm =
-    Number(ref[1]) ||
+    Number(ref?.[1]) ||
     1 +
       [
         "JAN",
@@ -101,7 +137,7 @@ export async function parse(lines: string[], owner: string) {
         "OUT",
         "NOV",
         "DEZ",
-      ].indexOf(ref[1]);
+      ].indexOf(ref?.[1] ?? "");
   const quantity = (label: string) => {
     const str = all.match(
       new RegExp(
@@ -154,38 +190,45 @@ export async function parse(lines: string[], owner: string) {
       Math.round(decimal(field.replace("-", "")) * 100) *
         (field.includes("-") ? -1 : 1);
   }
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(owner + ":" + id.replace(/\D/g, "")),
-  );
-  const unit = Array.from(new Uint8Array(bytes), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
+  const unit = id ? await hashUnit(owner, id) : undefined;
   const rate = all.match(/^TARIFA (?:COM TRIBUTOS|FINAL).*?(\d+,\d+)/m)?.[1];
-  const result = schema.safeParse({
-    month: ref[2] + "-" + String(mm).padStart(2, "0"),
-    start: iso(cycle[0]),
-    end: iso(cycle[1]),
+  const candidate: Draft = {
+    month: ref && mm ? ref[2] + "-" + String(mm).padStart(2, "0") : undefined,
+    start: cycle?.[0] ? iso(cycle[0]) : undefined,
+    end: cycle?.[1] ? iso(cycle[1]) : undefined,
     unit,
-    distributor: "Enel Rio",
-    category: "B1",
+    distributor:
+      provider?.agency.name ?? (rio ? "Enel Rio" : light ? "Light" : undefined),
+    cnpj,
+    profile,
+    category: other ? "other" : household ? "B1" : undefined,
     city: all.match(/^MUNICIPIO *:? *([A-Z ]{3,45})$/m)?.[1],
-    total: Math.round(decimal(total) * 100),
+    total: total ? Math.round(decimal(total) * 100) : undefined,
     charges,
     consumed:
       quantity(
-        "CONSUMO (?:DA REDE|MEDIDO|KWH)|ENERGIA ATIVA CONSUMIDA|CONSUMO",
+        "CONSUMO (?:DA REDE|MEDIDO|KWH|FATURADO DA REDE)|ENERGIA ATIVA FORNECIDA|ENERGIA ATIVA CONSUMIDA|CONSUMO",
       ) ?? meter(/(?:ENERGIA ATIVA(?! INJETADA)|CONSUMO|ATIVA KWH)/),
-    offset: quantity("ENERGIA COMPENSADA|TOTAL COMPENSADO"),
+    offset: quantity(
+      "ENERGIA (?:ATIVA )?COMPENSADA|TOTAL COMPENSADO|CONSUMO COMPENSADO",
+    ),
     injected:
-      quantity("ENERGIA (?:ATIVA )?INJETADA|INJECAO FISICA") ??
-      meter(/INJETADA|INJECAO/),
+      quantity(
+        "ENERGIA (?:ATIVA )?INJETADA|INJECAO FISICA|ENERGIA FORNECIDA A REDE",
+      ) ?? meter(/INJETADA|INJECAO/),
     before: quantity("SALDO ANTERIOR|CREDITOS ANTERIORES"),
     used: quantity("CREDITOS (?:UTILIZADOS|USADOS)"),
     balance: quantity("SALDO (?:FINAL|ACUMULADO|ATUAL)|CREDITOS ACUMULADOS"),
     expiring: quantity("CREDITOS A (?:VENCER|EXPIRAR)"),
     rate: rate ? decimal(rate) : undefined,
-  });
+  };
+  const result = schema.safeParse(candidate);
+  if (partial && (!result.success || incomplete || !cnpj))
+    return {
+      ...candidate,
+      warning:
+        "Confira os campos preenchidos e complete os que faltam. Compare cada valor com o PDF.",
+    };
   if (!result.success)
     throw Error(
       result.error.issues.find((i) => i.code === "custom")?.message ?? invalid,
@@ -196,6 +239,7 @@ export async function readPdf(
   file: File,
   owner: string,
   progress: (msg: string) => void,
+  providers: Provider[] = [],
 ) {
   if (!file || file.size > 8 * 1024 * 1024)
     throw Error("Escolha um PDF de até 8 MB.");
@@ -231,5 +275,5 @@ export async function readPdf(
     await task.destroy();
   }
   progress("Conferindo os valores…");
-  return parse(lines, owner);
+  return parse(lines, owner, providers, true);
 }

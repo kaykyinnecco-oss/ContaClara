@@ -34,9 +34,11 @@ import {
   LogOut,
   X,
   ShieldCheck,
-  Check,
   ArrowLeft,
 } from "lucide-react";
+import Review from "./review";
+import type { Draft } from "@/lib/reader";
+import type { Provider } from "@/lib/national";
 import Link from "next/link";
 type Session = { paid: boolean; id: string; local: boolean; owner: boolean };
 type Panel =
@@ -135,9 +137,11 @@ function Audio({ text }: { text: string }) {
 function Answer({
   data,
   estimate,
+  example,
 }: {
   data: Summary;
   estimate: (n: number) => void;
+  example: boolean;
 }) {
   const [open, set] = useState(-1);
   const { bill: b, diff, text, heading, previous, savings: s } = data;
@@ -156,8 +160,12 @@ function Answer({
   return (
     <>
       <div className="amount">
-        <span>{titleMonth(b.month)}</span>
-        <strong>{money(b.total)}</strong>
+        <span>
+          Quanto veio · <span>{titleMonth(b.month)}</span>
+        </span>
+        <strong aria-label={"Quanto veio, " + money(b.total)}>
+          {money(b.total)}
+        </strong>
         <small>
           {diff != null ? (
             <>
@@ -179,7 +187,32 @@ function Answer({
         </small>
       </div>
       <article className="card answer">
-        <h2>{heading}</h2>
+        <small>{b.distributor} · Quanto a energia solar abateu</small>
+        <h2 style={{ marginTop: 6 }}>
+          {b.offset == null
+            ? "Compensação não informada"
+            : b.offset === b.consumed && b.consumed > 0
+              ? "Cobriu todo o consumo da rede"
+              : num(b.offset) + " de " + num(b.consumed) + " kWh"}
+        </h2>
+        {b.offset != null && (
+          <p>
+            {num(b.consumed - b.offset)} kWh sem compensação
+            {b.consumed > 0
+              ? " · " +
+                num((100 * b.offset) / b.consumed) +
+                "% da rede compensados"
+              : ""}
+            .
+          </p>
+        )}
+      </article>
+      <article className="card answer">
+        <h2>
+          {b.cnpj && diff == null && b.total > 0
+            ? "Por que ainda paguei?"
+            : heading}
+        </h2>
         <p>{text}</p>
         <Audio text={text} />
       </article>
@@ -243,6 +276,7 @@ function Answer({
                   </>
                 ) : (
                   <>
+                    {data.memory?.reason && <p>{data.memory.reason}</p>}
                     {s && (
                       <>
                         <div className="pair">
@@ -263,7 +297,7 @@ function Answer({
                               </strong>
                             </div>
                           </>
-                        ) : (
+                        ) : data.memory ? null : (
                           <p>
                             Sem uma regra tarifária confirmada para este ciclo,
                             não é possível estimar o valor em reais.
@@ -271,7 +305,30 @@ function Answer({
                         )}
                       </>
                     )}
-                    {b.injected == null ? (
+                    {data.memory && (
+                      <details>
+                        <summary>Como calculamos</summary>
+                        <div className="stack">
+                          <p>
+                            Geração menos injeção dá o uso direto. Somamos o uso
+                            direto à energia retirada da rede.
+                          </p>
+                          {data.memory.steps.map((step, i) => (
+                            <small key={i}>{step}</small>
+                          ))}
+                          <small>
+                            Base ANEEL · {data.memory.version.slice(0, 10)}
+                          </small>
+                        </div>
+                      </details>
+                    )}
+                    {example ? (
+                      <small>
+                        Simulação com 420 kWh de geração e 220 kWh injetados.
+                        Não altera seu histórico.
+                      </small>
+                    ) : b.profile &&
+                      b.profile !== "local" ? null : b.injected == null ? (
                       <p>
                         Falta a injeção física na fatura para calcular a
                         economia.
@@ -343,12 +400,12 @@ export default function Workspace({ price }: { price?: number }) {
   const [session, setSession] = useState<Session>(),
     [history, list] = useState<Summary[]>([]),
     [current, select] = useState<Summary>(),
-    [bill, setBill] = useState<Bill>(),
+    [bill, setBill] = useState<Draft>(),
+    [providers, setProviders] = useState<Provider[]>([]),
     [panel, open] = useState<Panel>(),
     [error, say] = useState(""),
     [busy, wait] = useState("Abrindo sua conta…"),
     [save, remember] = useState(false),
-    [compatible, confirm] = useState(false),
     [target, remove] = useState<Bill>(),
     [shared, share] = useState("");
   const [example, setExample] = useState(false);
@@ -364,7 +421,7 @@ export default function Workspace({ price }: { price?: number }) {
     select(s);
     setExample(false);
     remember(!!s);
-    confirm(false);
+
     dialog.current?.close();
     window.scrollTo(0, 0);
   }
@@ -385,9 +442,8 @@ export default function Workspace({ price }: { price?: number }) {
         return;
       }
       const { readPdf } = await import("@/lib/reader");
-      const result = await readPdf(file, a.id, wait);
+      const result = await readPdf(file, a.id, wait, providers);
       setBill(result);
-      confirm(false);
     } catch (e) {
       fail(e);
     } finally {
@@ -403,7 +459,15 @@ export default function Workspace({ price }: { price?: number }) {
         const a = await request();
         setSession(a);
         if (a.paid) {
-          const { history } = await request({ action: "history" });
+          const [{ history }, agencies] = await Promise.all([
+            request({ action: "history" }),
+            request({ action: "catalog" }),
+          ]);
+          setProviders(
+            agencies.sort((a: Provider, b: Provider) =>
+              a.agency.name.localeCompare(b.agency.name, "pt-BR"),
+            ),
+          );
           list(history);
           reset(history[0]);
           const q = new URLSearchParams(location.search),
@@ -438,7 +502,7 @@ export default function Workspace({ price }: { price?: number }) {
       wait("");
     }
   }
-  async function analyze(b: Bill) {
+  async function analyze(b: Bill, persist = save) {
     if (example) {
       say(
         "A simulação usa geração fixa de 420 kWh e não altera seu histórico.",
@@ -452,10 +516,11 @@ export default function Workspace({ price }: { price?: number }) {
       const result = await request({
         action: "analyze",
         bill: b,
-        save,
-        compatible: compatible || !!current,
+        save: persist,
+        compatible: true,
       });
       list(result.history);
+      remember(persist);
       select(result.current);
       setBill(undefined);
     } catch (e) {
@@ -490,7 +555,10 @@ export default function Workspace({ price }: { price?: number }) {
       " · " +
       money(current.bill.total) +
       "\n" +
-      current.text;
+      current.text +
+      (current.savings?.saved != null
+        ? "\nEconomia estimada de " + money(current.savings.saved)
+        : "");
     try {
       if (navigator.share) {
         await navigator.share({ text });
@@ -544,39 +612,15 @@ export default function Workspace({ price }: { price?: number }) {
         )}
         {session?.paid &&
           (bill ? (
-            <section className="card stack">
-              <h1>É esta a sua conta?</h1>
-              <p>{titleMonth(bill.month)} · Enel Rio</p>
-              <h2>{money(bill.total)}</h2>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={compatible}
-                  onChange={(e) => confirm(e.target.checked)}
-                />
-                Confirmo que é um único imóvel, sem bateria nem rateio.
-              </label>
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={save}
-                  onChange={(e) => remember(e.target.checked)}
-                />
-                Salvar o resumo no histórico e substituir o mesmo mês, se
-                existir.
-              </label>
-              <button
-                className="btn"
-                disabled={!compatible || !!busy}
-                onClick={() => analyze(bill)}
-              >
-                <Check />
-                Sim, explicar minha conta
-              </button>
-              <button className="link" onClick={() => reset()}>
-                Escolher outro arquivo
-              </button>
-            </section>
+            <Review
+              draft={bill}
+              catalog={providers}
+              save={save}
+              owner={session.id}
+              busy={!!busy}
+              onClose={() => reset()}
+              onSubmit={analyze}
+            />
           ) : current ? (
             <>
               {example && (
@@ -587,6 +631,7 @@ export default function Workspace({ price }: { price?: number }) {
               <Answer
                 key={current.bill.month + current.bill.unit}
                 data={current}
+                example={example}
                 estimate={(n) => {
                   if (
                     !Number.isFinite(n) ||
@@ -602,6 +647,18 @@ export default function Workspace({ price }: { price?: number }) {
                   void analyze({ ...current.bill, generation: n });
                 }}
               />
+              {!example && current.bill.cnpj && (
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    say("");
+                    setBill(current.bill);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  Revisar dados da fatura
+                </button>
+              )}
               <button className="btn" onClick={() => reset()}>
                 <FileUp />
                 Escolher outra fatura
@@ -612,8 +669,8 @@ export default function Workspace({ price }: { price?: number }) {
               </button>
               <aside className="print">
                 <h2>
-                  {example ? "Simulação fictícia" : "Relatório mensal"} · Enel
-                  Rio
+                  {example ? "Simulação fictícia" : "Relatório mensal"} ·{" "}
+                  {current.bill.distributor}
                 </h2>
                 <p>
                   Leitura de {date(current.bill.start)} a{" "}
@@ -656,6 +713,9 @@ export default function Workspace({ price }: { price?: number }) {
                       "%)"
                     : "Dados insuficientes para estimar a economia em reais."}
                 </p>
+                {current.memory?.steps.map((v, i) => (
+                  <small key={i}>{v}</small>
+                ))}
                 {session.local && <p>Revisão local para testes</p>}
               </aside>
               <button className="link" onClick={send}>
@@ -672,7 +732,7 @@ export default function Workspace({ price }: { price?: number }) {
                 </div>
                 <h1>Entenda sua conta de luz</h1>
                 <p>
-                  Escolha a fatura digital da Enel Rio. O PDF fica no seu
+                  Escolha a fatura digital da distribuidora. O PDF fica no seu
                   aparelho.
                 </p>
                 <label className="btn picker">
@@ -689,12 +749,21 @@ export default function Workspace({ price }: { price?: number }) {
                   />
                 </label>
                 <small>PDF com texto selecionável · Até 8 MB</small>
+                <button
+                  className="secondary"
+                  onClick={() => {
+                    say("");
+                    setBill({});
+                  }}
+                >
+                  Preencher manualmente
+                </button>
                 <details>
                   <summary>Onde encontro a fatura?</summary>
                   <p>
                     No WhatsApp ou e-mail, abra o PDF e escolha Salvar em
                     Arquivos ou Baixar. Se tiver a conta em papel, solicite a
-                    segunda via digital no site ou app da Enel.
+                    segunda via digital no site ou app da distribuidora.
                   </p>
                 </details>
                 <small>
@@ -735,9 +804,9 @@ export default function Workspace({ price }: { price?: number }) {
           {panel === "Ajuda" && (
             <>
               <p>
-                Para ler sua conta, use o PDF original da Enel Rio, residencial
-                B1 convencional, sem bateria ou divisão de créditos entre
-                imóveis.
+                Escolha um PDF digital com texto. Se o formato não for
+                reconhecido, use Preencher manualmente. Valores em reais
+                dependem da modalidade e dos dados disponíveis.
               </p>
               <p>
                 PDF protegido ou digitalizado? Baixe uma segunda via com texto

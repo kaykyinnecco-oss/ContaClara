@@ -68,6 +68,74 @@ export default async function test(page) {
     }
   }
   await page.evaluate(() => (document.documentElement.style.fontSize = "100%"));
+  await click("Escolher outra fatura");
+  await click("Preencher manualmente");
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      "revisão em " + width,
+    );
+  }
+  await page.locator(".review select").first().selectOption("60444437000146");
+  await page.locator("[name=category]").selectOption("B1");
+  await page.locator("[name=profile]").selectOption("local");
+  await click("Cobranças em reais");
+  await click("Dados para estimar a economia");
+  await page.locator("[name=floor]").selectOption("30");
+  for (const [name, v] of Object.entries({
+    installation: "00009992",
+    month: "2026-12",
+    start: "2026-11-15",
+    end: "2026-12-15",
+    total: "163,00",
+    consumed: "300",
+    injected: "220",
+    offset: "220",
+    "item-light": "20",
+    city: "Rio de Janeiro",
+    taxPercent: "20",
+    extra: "0",
+  }))
+    await page.locator("[name=" + name + "]").fill(v);
+  for (const name of ["save", "constant"])
+    await page.locator("[name=" + name + "]").check();
+  await page.getByRole("checkbox", { name: /Conferi/ }).check();
+  await page.screenshot({ path: "tmp/manual.png", fullPage: true });
+  await click("Sim, explicar minha conta");
+  await page.locator(".amount").waitFor();
+  await click("Quanto economizei?");
+  await page.locator("input[name=kwh]").fill("420");
+  await click("Estimar economia");
+  await page.locator(".saved").waitFor();
+  assert.match(await page.locator(".saved").innerText(), /407,35/);
+  await page.reload();
+  await page.locator(".amount").waitFor();
+  await click("Contas anteriores");
+  await page
+    .locator(".history")
+    .filter({ hasText: /Dezembro/ })
+    .last()
+    .click();
+  await click("Quanto economizei?");
+  await page.locator(".saved").waitFor();
+  assert.match(await page.locator(".saved").innerText(), /407,35/);
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "share", { value: undefined }),
+  );
+  await page.bringToFront();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await click("Compartilhar resumo");
+  await page.locator("dialog[open]").waitFor();
+  const summary = (await page.getByText("Resumo copiado.").count())
+    ? await page.evaluate(() => navigator.clipboard.readText())
+    : await page.locator("dialog[open]").innerText();
+  assert.match(summary, /407,35/);
+  assert.doesNotMatch(summary, /00009992|60444437000146/);
+  await page.keyboard.press("Escape");
+  await page.pdf({ path: "tmp/relatorio.pdf", format: "A4" });
   await click("Meu acesso");
   await click("Sair");
   await page.waitForURL("**/entrar");

@@ -6,8 +6,14 @@ Aplicativo PWA para interpretar faturas solares residenciais. Next.js App Router
 
 1. Use Node 24 e pnpm 10.28.2. Execute `pnpm install --frozen-lockfile`. O postinstall copia o worker do PDF.js para a pasta pública.
 2. Copie `.env.example` para `.env.local`. Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY usando os dados do projeto. Nenhuma chave administrativa é necessária.
-3. Em um banco novo, aplique os arquivos de supabase/migrations em ordem. No projeto autorizado as duas migrações já foram aplicadas. O preço mensal é definido apenas em plans.monthly_cents para o plano solar.
+3. Em um banco novo, aplique os arquivos de supabase/migrations em ordem. Depois das migrações, importe os dados conforme [Tarifas e cobertura](docs/tarifas.md). O preço mensal é definido apenas em plans.monthly_cents para o plano solar.
 4. Execute `pnpm dev`. Para produção use `pnpm build` e `pnpm start` em um servidor Node com HTTPS, proxy que preserve o Host e limites para requisições. Encaminhe o diretório do projeto, public, .next e dependências. Não use exportação estática. Não armazene em cache respostas com sessão. A configuração vercel.json desativa a publicação automática da main durante a avaliação e pode ser removida em outro host.
+
+## Prévia protegida
+
+A prévia exige a autenticação do host e a sessão confirmada no Supabase. Para um convite, abra /entrar no navegador autenticado no host, copie o link original do e-mail sem abri-lo e use **Recebi um convite**. A validação pelo SDK no servidor permite definir a senha sem passar o código pelo redirecionamento do host. O token tem uso único e deve ficar fora de logs e mensagens. Uma conta comum permanece bloqueada até ter assinatura ativa.
+
+O acesso excepcional é desligado por padrão. Exige VERCEL_ENV igual a preview, CC_PREVIEW_PROOF aleatório de 64 caracteres apenas no servidor da prévia e o registro privado com os resumos SHA-256 do segredo e do e-mail em minúsculas, UUID da conta convidada e enabled ativo. A confirmação é obrigatória. Sem UUID prévio, o gatilho permite uma única vinculação na confirmação. Para revogar, execute `update cc_private.preview set enabled=false where singleton` como operador e remova o segredo do host. A RPC e as políticas do histórico conferem a condição a cada chamada. A simulação é separada do histórico. Não configure LOCAL_REVIEW no host.
 
 ## Revisão privada
 
@@ -23,7 +29,7 @@ Com Chrome instalado, execute `pnpm review` na raiz. A janela aberta tem uma cre
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm audit --prod`.
 - `pnpm test:flow` abre o Chrome sem janela, atualiza as três capturas da página com dados sintéticos, testa leitura e histórico em memória. `pnpm capture` atualiza apenas as imagens.
 - Após o build, `node scripts/auth-test.mjs` testa o contrato HTTP do SDK com um servidor isolado de testes. Não envia e-mail. `pnpm start -p 3190` e em outro terminal `pnpm test:public` validam a experiência pública e os bloqueios. Não envie PDFs reais para os testes automatizados.
-- Execute tests/rls.sql como administrador no projeto de teste. A transação reverte os registros temporários e falha se houver acesso indevido, edição de assinatura, evento duplicado efetivo ou evento atrasado efetivo.
+- Use tests/preview.sql para validar o bloqueio sem criar usuários. O ensaio legado tests/rls.sql requer um banco descartável isolado com identidades sintéticas. A transação reverte os registros temporários e falha se houver acesso indevido, edição de assinatura, evento duplicado efetivo ou evento atrasado efetivo.
 - Validar em celulares físicos a instalação, recepção de PDFs pelo compartilhamento, vozes e pausa da síntese nativa. Confirmar envio real de e-mail, links e expiração no domínio definitivo.
 
 ## Autenticação e proteção
@@ -40,4 +46,4 @@ Implemente Ledger.applyOnce com a RPC apply_verified_event usando apenas um clie
 
 ## Critérios antes do lançamento
 
-Concluir a validação descrita em [Leitor e tarifas](docs/leitor.md), confirmar SMTP e URLs, cadastrar suporte e dados reais do responsável nos textos legais, definir o host comercial e homologar o provedor. A aplicação não depende de APIs específicas de hospedagem. [Criação da imagem de fundo](docs/arte.md).
+Concluir a validação descrita em [Leitor](docs/leitor.md) e [Tarifas e cobertura](docs/tarifas.md), confirmar SMTP e URLs, cadastrar suporte e dados reais do responsável nos textos legais, definir o host comercial e homologar o provedor. A aplicação não depende de APIs específicas de hospedagem. [Criação da imagem de fundo](docs/arte.md).

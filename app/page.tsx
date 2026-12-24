@@ -147,10 +147,10 @@ export default async function Home() {
           <details>
             <summary>Quais contas são aceitas?</summary>
             <p>
-              O leitor foi projetado para PDFs digitais da Enel Rio,
-              residenciais B1 convencionais, com texto selecionável e um único
-              imóvel sem bateria nem rateio. A leitura depende do formato e da
-              conferência dos valores.
+              Você pode preencher os dados da conta de qualquer distribuidora
+              cadastrada. Em PDFs com texto, o leitor tenta identificar os
+              campos. A estimativa em reais depende de tarifa residencial B1
+              convencional vigente e dos dados da instalação.
             </p>
           </details>
           <details>

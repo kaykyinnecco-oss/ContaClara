@@ -709,3 +709,57 @@ dialog[open],
     max-width: 100%;
   }
 }
+.review select,
+.review input[type="date"],
+.review input[type="month"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  appearance: auto;
+  padding: 12px 8px;
+  min-height: 52px;
+  border: 1px solid #a8b9d4;
+  border-radius: 12px;
+  background: #f8faff;
+  color: var(--navy);
+  font:
+    500 1rem DM,
+    sans-serif;
+  margin-top: 6px;
+}
+.review small {
+  margin-top: 5px;
+  font-weight: 500;
+}
+.review details {
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.review summary {
+  justify-content: space-between;
+  text-align: left;
+}
+.review details[open] summary {
+  margin-bottom: 10px;
+}
+.review details .stack {
+  margin-bottom: 12px;
+}
+.review label,
+.datepair > * {
+  min-width: 0;
+}
+.datepair {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.answer small {
+  margin-bottom: 5px;
+}
+@media (max-width: 400px) {
+  .review {
+    padding: 17px;
+  }
+}

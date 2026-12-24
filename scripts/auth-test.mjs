@@ -14,13 +14,16 @@ const user = {
   aud: "authenticated",
 };
 const log = [];
+const proof = randomUUID().replaceAll("-", "").repeat(2);
+let enabled = false;
+let writes = 0;
 const api = createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   log.push(url);
   const p = url.pathname;
   res.setHeader("Content-Type", "application/json");
   const respond = (obj) => res.end(JSON.stringify(obj));
-  if (p === "/auth/v1/token")
+  if (p === "/auth/v1/token" || p === "/auth/v1/verify")
     return respond({
       user,
       token_type: "bearer",
@@ -29,6 +32,17 @@ const api = createServer((req, res) => {
       expires_in: 3600,
     });
   if (p === "/auth/v1/user" || p === "/auth/v1/signup") return respond(user);
+  if (p === "/rest/v1/rpc/check_preview_access")
+    return respond(enabled && req.headers["x-cc-preview"] === proof);
+  if (p === "/rest/v1/summaries" && req.method !== "GET") writes++;
+  if (
+    [
+      "/rest/v1/summaries",
+      "/rest/v1/tariff_rules",
+      "/rest/v1/energy_catalog",
+    ].includes(p)
+  )
+    return respond([]);
   if (p === "/rest/v1/subscriptions") return respond([]);
   if (p === "/rest/v1/plans") return respond({ monthly_cents: 100 });
   return respond({});
@@ -40,6 +54,8 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      VERCEL_ENV: "preview",
+      CC_PREVIEW_PROOF: proof,
       SUPABASE_URL: "http://127.0.0.1:" + api.address().port,
       SUPABASE_PUBLISHABLE_KEY: randomUUID(),
     },
@@ -67,6 +83,25 @@ try {
     }
   }
   await page.goto(base + "/entrar");
+  const invite = async () =>
+    page.request.post(base + "/api/invite", {
+      headers: { origin: "https://localhost:3194" },
+      data: { token_hash: randomUUID() },
+    });
+  enabled = true;
+  user.email_confirmed_at = null;
+  assert.equal((await invite()).status(), 403);
+  user.email_confirmed_at = new Date().toISOString();
+  assert.equal((await invite()).status(), 200);
+  await page.goto(base + "/entrar?nova=1");
+  await page.locator("input[name=password]").fill(randomUUID());
+  await click("Criar nova senha");
+  await page.waitForURL("**/app");
+  await page.getByText("Testar com exemplo").waitFor();
+  await click("Meu acesso");
+  await click("Sair");
+  await page.waitForURL("**/entrar");
+  enabled = false;
   await click("Criar conta");
   await fill();
   await click("Criar conta");
@@ -91,6 +126,23 @@ try {
     ).status(),
     403,
   );
+  const example = async () =>
+    page.request.post(base + "/api/data", {
+      headers: { origin: base },
+      data: { action: "example" },
+    });
+  assert.equal((await example()).status(), 403);
+  enabled = true;
+  await page.reload();
+  await click("Testar com exemplo");
+  await page.getByText(/Simulação fictícia · Não entra/).waitFor();
+  await click("Quanto economizei?");
+  assert.match(await page.locator(".saved").innerText(), /407,00/);
+  assert.equal(writes, 0);
+  enabled = false;
+  assert.equal((await example()).status(), 403);
+  await page.reload();
+  await page.getByText("Minha assinatura").waitFor();
   await click("Meu acesso");
   await click("Sair");
   await page.waitForURL("**/entrar");
@@ -108,7 +160,7 @@ try {
   await click("Criar nova senha");
   await page.waitForURL("**/app");
   console.log(
-    "OK contrato local de cadastro, login, bloqueio, saída e recuperação",
+    "OK contrato local de convite, cadastro, login, simulação, revogação, bloqueio, saída e recuperação",
   );
 } finally {
   await browser.close();

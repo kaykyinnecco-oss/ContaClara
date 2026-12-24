@@ -1,3 +1,4 @@
+import type { Memory } from "./national";
 import { z } from "zod";
 const kwh = z.number().min(0).max(100000);
 export const labels = {
@@ -9,6 +10,7 @@ export const labels = {
   flag: "Bandeira tarifária",
   tax: "Tributos à parte",
   other: "Outros lançamentos",
+  pending: "Valor sem detalhamento",
 };
 export type Charge = keyof typeof labels;
 const cents = z.number().int().min(-10000000).max(10000000);
@@ -16,8 +18,18 @@ export const schema = z
   .strictObject({
     unit: z.string().regex(/^[a-f0-9]{64}$/),
     month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/),
-    distributor: z.literal("Enel Rio"),
-    category: z.literal("B1"),
+    distributor: z.string().min(2).max(70),
+    cnpj: z
+      .string()
+      .regex(/^\d{14}$/)
+      .optional(),
+    profile: z.enum(["local", "battery", "shared"]).optional(),
+    gd: z.enum(["I", "II", "III", "unknown"]).optional(),
+    floor: z.union([z.literal(30), z.literal(50), z.literal(100)]).optional(),
+    taxPercent: z.number().min(0).max(65).optional(),
+    constant: z.boolean().optional(),
+    extra: cents.optional(),
+    category: z.enum(["B1", "other"]),
     city: z
       .string()
       .regex(/^[A-Z ]{3,45}$/)
@@ -100,7 +112,12 @@ export const ruleSchema = z.object({
 });
 export type Rule = z.infer<typeof ruleSchema>;
 export function estimate(b: Bill, r?: Rule) {
-  if (b.injected == null || b.generation == null) return null;
+  if (
+    (b.profile && b.profile !== "local") ||
+    b.injected == null ||
+    b.generation == null
+  )
+    return null;
   const direct = b.generation - b.injected,
     consumed = direct + b.consumed;
   if (
@@ -140,10 +157,12 @@ export function estimate(b: Bill, r?: Rule) {
     version: r.version,
   };
 }
-export function explain(b: Bill, prev?: Bill, rule?: Rule) {
+export function explain(b: Bill, prev?: Bill, rule?: Rule, memory?: Memory) {
   const p =
     prev &&
     prev.unit === b.unit &&
+    prev.cnpj === b.cnpj &&
+    prev.category === b.category &&
     months(b.month) - months(prev.month) === 1 &&
     prev.end === b.start
       ? prev
@@ -155,9 +174,18 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule) {
       : b.total > 0 && b.offset
         ? "Por que ainda paguei?"
         : "O que aconteceu neste mês?";
-  const savings = estimate(b, rule);
+  const physical = estimate(b, rule);
+  const savings =
+    physical && memory?.without != null
+      ? {
+          ...physical,
+          without: memory.without,
+          saved: memory.saved,
+          percent: memory.percent,
+        }
+      : physical;
   const charges = (Object.entries(b.charges) as [Charge, number][])
-    .filter(([, v]) => v > 0)
+    .filter(([k, v]) => k !== "pending" && v > 0)
     .sort((a, c) => c[1] - a[1]);
   let text =
     "Você usou " +
@@ -168,11 +196,16 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule) {
       : ". A fatura não identifica quanto foi compensado.");
   if (charges.length)
     text +=
-      " O maior item foi " +
+      (b.charges.pending
+        ? " Entre os itens identificados, o maior foi "
+        : " O maior item foi ") +
       labels[charges[0][0]].toLowerCase() +
       " (" +
       money(charges[0][1]) +
       ").";
+  if (b.charges.pending)
+    text +=
+      " Faltam detalhes de " + money(b.charges.pending) + " em cobranças.";
   if (p && diff !== null) {
     const same = p.consumed === b.consumed;
     const energyDiff =
@@ -250,6 +283,6 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule) {
       }
     }
   }
-  return { bill: b, heading, text, diff, previous: p?.month, savings };
+  return { bill: b, heading, text, diff, previous: p?.month, savings, memory };
 }
 export type Summary = ReturnType<typeof explain>;

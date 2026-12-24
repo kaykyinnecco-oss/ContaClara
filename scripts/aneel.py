@@ -51,9 +51,16 @@ def source_files(cached):
         for idx,r in enumerate(info['resources']):
             if re.fullmatch(match,r['url'].split('/')[-1]):
                 jobs.append((k,ROOT/(k+str(idx)+'.'+r['format'].lower()),r))
+    # Reuse an artifact only if the CKAN resource, modification and checksum agree.
+    cache=ROOT/'source-hashes.json'
+    previous=json.loads(cache.read_bytes()) if cache.exists() else {}
     def download(job):
         k,path,r=job
-        if not cached:
+        old=previous.get(path.name,{})
+        reusable=(path.is_file() and r['last_modified'] and old.get('url')==r['url']
+                  and old.get('modified')==r['last_modified']
+                  and old.get('sha256')==hashlib.sha256(path.read_bytes()).hexdigest())
+        if not cached and not reusable:
             if not r['url'].startswith('https://dadosabertos.aneel.gov.br/'): raise ValueError('domínio da fonte')
             data=fetch(r['url'])
             print('recurso',path.name,len(data),flush=True)
@@ -62,6 +69,7 @@ def source_files(cached):
         if not path.stat().st_size or r['size'] and path.stat().st_size!=r['size']: raise ValueError(str(path))
         sources[path.name]=dict(url=r['url'],modified=r['last_modified'],sha256=hashlib.sha256(path.read_bytes()).hexdigest())
     with ThreadPoolExecutor(4) as pool:list(pool.map(download,jobs))
+    if not cached: cache.write_bytes(encode(sources))
     files=defaultdict(list)
     for k,p,_ in jobs: files[k].append(p)
     if len(files[C])<15:raise ValueError('série de componentes incompleta')
@@ -171,10 +179,8 @@ def report(release):
             w.writerow([ref,a['name'],n,a['legal'],'/'.join(a['uf']),a['grant'],'Sim' if a['active'] else 'Não','Sim' if valid else 'Não',rate.get('start'),rate.get('end'),
              *[str(rate[k]).replace('.',',') if valid and rate.get(k) is not None else '' for k in ('te','tusd','wire')],rate.get('resolution'),URL+T,'Não','Sim','Não',note,a['asof']])
 def call(payload):
-    token=os.getenv('CC_IMPORT_PROOF')
-    if not token:
-        url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=contaclara-aneel'
-        token=json.loads(fetch(http.Request(url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})))['value']
+    url=os.environ['ACTIONS_ID_TOKEN_REQUEST_URL']+'&audience=contaclara-aneel'
+    token=json.loads(fetch(http.Request(url,headers={'Authorization':'Bearer '+os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})))['value']
     req=http.Request(ENDPOINT,data=gzip.compress(encode(payload),compresslevel=3),headers={'x-ingest':token,'Content-Type':'application/octet-stream'})
     try:
         return json.loads(fetch(req))

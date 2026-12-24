@@ -5,7 +5,7 @@ const pages = {
   suporte: [
     "Suporte",
     "Como obter a conta certa",
-    "Baixe a segunda via digital pelo aplicativo ou site da Enel Rio. Use o PDF original de até 8 páginas e 8 MB, com texto selecionável e sem senha. Fotos e capturas de tela não servem.",
+    "Baixe a segunda via digital pelo aplicativo ou site da distribuidora. Use o PDF original de até 8 páginas e 8 MB, com texto selecionável e sem senha. Se tiver apenas uma foto, escolha Preencher manualmente.",
     "Por que não há uma estimativa?",
     "A geração precisa corresponder às datas de leitura. O valor em reais também depende da injeção física e das tarifas verificadas para seu município e perfil.",
     "Não consigo entrar",
@@ -23,7 +23,7 @@ const pages = {
   termos: [
     "Termos de uso",
     "Finalidade",
-    "O Conta Clara ajuda a interpretar contas residenciais B1 convencionais da Enel Rio. Use documentos próprios ou autorizados. Apenas uma unidade, sem bateria ou rateio.",
+    "O Conta Clara ajuda a interpretar contas de distribuidoras brasileiras. Use documentos próprios ou autorizados. A estimativa completa atende à modalidade residencial B1 convencional em um imóvel sem bateria ou rateio.",
     "Como interpretar o resultado",
     "As estimativas dependem da precisão da fatura e da geração informada. Confira sempre o documento original. O serviço não monitora equipamentos nem substitui a distribuidora para contestação de valores.",
     "Assinatura",
