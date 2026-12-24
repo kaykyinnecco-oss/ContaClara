@@ -33,7 +33,7 @@ def decimal(value):
 def fetch(url):
     for attempt in range(4):
         try:
-            with http.urlopen(url,timeout=180) as r: return r.read()
+            with http.urlopen(url,timeout=60) as r: return r.read()
         except Exception:
             if attempt==3: raise
             time.sleep(2**attempt)
@@ -44,7 +44,9 @@ def source_files(cached):
     jobs=[]
     for k,match in choices.items():
         path=ROOT/(k+'.json')
-        if not cached: path.write_bytes(fetch(API+{'flags':FLAG,'indger':IND}.get(k,k)))
+        if not cached:
+            print('catálogo',k,flush=True)
+            path.write_bytes(fetch(API+{'flags':FLAG,'indger':IND}.get(k,k)))
         info=json.loads(path.read_bytes())['result']
         for idx,r in enumerate(info['resources']):
             if re.fullmatch(match,r['url'].split('/')[-1]):
@@ -52,7 +54,9 @@ def source_files(cached):
     def download(job):
         k,path,r=job
         if not cached:
+            if not r['url'].startswith('https://dadosabertos.aneel.gov.br/'): raise ValueError('domínio da fonte')
             data=fetch(r['url'])
+            print('recurso',path.name,len(data),flush=True)
             if r['size'] and len(data)!=r['size']: raise ValueError('publicação incompleta')
             path.write_bytes(data)
         if not path.stat().st_size or r['size'] and path.stat().st_size!=r['size']: raise ValueError(str(path))
@@ -92,7 +96,11 @@ def wire_data(paths):
           and DscClasseConsumidor='Residencial' and DscSubClasseConsumidor='Residencial'
           and DscDetalheConsumidor='Não se aplica' and DscPostoTarifario='Não se aplica'
           and SigNomeAgenteAcessante='Não se aplica'""",[[str(p) for p in paths]]).fetchall()
-    return {(str(n).zfill(14),str(a),str(b),res):str(x) for n,a,b,x,res in fields if x is not None}
+    amounts=defaultdict(set)
+    for n,a,b,x,res in fields:
+        if x is not None and res:
+            amounts[(str(n).zfill(14),str(a),str(b),res)].add(str(x))
+    return {key:next(iter(values)) for key,values in amounts.items() if len(values)==1}
 def generate(files):
     agencies,reg=agents(files)
     wire=wire_data(files[C])
@@ -158,6 +166,7 @@ def report(release):
             a=x['agency'];valid=[v for v in x['b1'] if v['start']<=ref<=v['end']]
             rate=valid[0] if valid else x['b1'][-1] if x['b1'] else {}
             note='Homologar layout e incidências locais' if valid else 'Sem vigência. Datas da última publicação. Não extrapolar'
+            if not rate.get('resolution'):note+=' | sem resolução identificada, projeção bloqueada'
             if not rate.get('wire'):note+=' | sem Fio B correspondente'
             w.writerow([ref,a['name'],n,a['legal'],'/'.join(a['uf']),a['grant'],'Sim' if a['active'] else 'Não','Sim' if valid else 'Não',rate.get('start'),rate.get('end'),
              *[str(rate[k]).replace('.',',') if valid and rate.get(k) is not None else '' for k in ('te','tusd','wire')],rate.get('resolution'),URL+T,'Não','Sim','Não',note,a['asof']])
@@ -173,6 +182,7 @@ def call(payload):
         print(e.code,e.read()[:160]);raise
 def publish(release,blocks):
     known=set(call(dict(op='check',hashes=list(release['manifest'].values())))['known'])
+    if not blocks and known!=set(release['manifest'].values()):raise ValueError('blocos necessários ausentes')
     pending=[b for b in blocks if b['digest'] not in known]
     print('blocos novos',len(pending),flush=True)
     for i in range(0,len(pending),13):
@@ -182,9 +192,17 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--publish',action='store_true')
     parser.add_argument('--cached',action='store_true')
+    parser.add_argument('--replay',action='store_true',help='Reprocessar somente o manifesto auditado do repositório')
     args=parser.parse_args()
     try:
-        release,blocks=generate(source_files(args.cached))
+        if args.replay:
+            release=json.loads(Path('tests/data/aneel.json').read_bytes())
+            version=release.pop('version')
+            if digest(release)!=version:raise ValueError('manifesto alterado')
+            release['version']=version
+            blocks=[]
+        else:
+            release,blocks=generate(source_files(args.cached))
         report(release)
         (ROOT/'release.json').write_bytes(encode(release))
         if args.publish:publish(release,blocks)
