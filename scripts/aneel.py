@@ -37,7 +37,7 @@ def fetch(url):
         except Exception:
             if attempt==3: raise
             time.sleep(2**attempt)
-def source_files(cached):
+def source_files(cached,baseline=None):
     choices={T:r'tarifas-homologadas-distribuidoras-energia-eletrica\.csv',A:'agentes-setor-eletrico.csv',
              'flags':'bandeira-tarifaria-acionamento.csv','indger':'indger-dados-comerciais.parquet',
              C:r'componentes-tarifarias-\d{4}\.parquet'}
@@ -51,6 +51,15 @@ def source_files(cached):
         for idx,r in enumerate(info['resources']):
             if re.fullmatch(match,r['url'].split('/')[-1]):
                 jobs.append((k,ROOT/(k+str(idx)+'.'+r['format'].lower()),r))
+    if baseline and not cached:
+        indexed=baseline['meta']['sources']
+        current={path.name:(r['url'],r['last_modified']) for _,path,r in jobs}
+        verified={name:(v['url'],v['modified']) for name,v in indexed.items() if v['modified']}
+        if current==verified and len(verified)==len(indexed):
+            hashes=set(baseline['manifest'].values())
+            if set(call(dict(op='check',hashes=sorted(hashes)))['known'])==hashes:
+                print('Fontes CKAN sem alteração e blocos conferidos',len(hashes),flush=True)
+                return None
     # Reuse an artifact only if the CKAN resource, modification and checksum agree.
     cache=ROOT/'source-hashes.json'
     previous=json.loads(cache.read_bytes()) if cache.exists() else {}
@@ -201,14 +210,16 @@ if __name__=='__main__':
     parser.add_argument('--replay',action='store_true',help='Reprocessar somente o manifesto auditado do repositório')
     args=parser.parse_args()
     try:
-        if args.replay:
+        release=None
+        if args.replay or args.publish:
             release=json.loads(Path('tests/data/aneel.json').read_bytes())
             version=release.pop('version')
             if digest(release)!=version:raise ValueError('manifesto alterado')
             release['version']=version
             blocks=[]
-        else:
-            release,blocks=generate(source_files(args.cached))
+        if not args.replay:
+            files=source_files(args.cached,release)
+            if files is not None:release,blocks=generate(files)
         report(release)
         (ROOT/'release.json').write_bytes(encode(release))
         if args.publish:publish(release,blocks)

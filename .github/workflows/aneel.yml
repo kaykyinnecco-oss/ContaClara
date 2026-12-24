@@ -14,14 +14,17 @@ permissions:
 concurrency:
   group: aneel-${{ inputs.reprocessar && 'replay' || 'live' }}
   cancel-in-progress: false
+env:
+  PYTHONUTF8: "1"
 jobs:
   atualizar:
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    env:
-      PYTHONUTF8: '1'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    outputs:
+      concluido: ${{ steps.fim.outputs.ok }}
     timeout-minutes: 45
-    steps:
+    steps: &sincronizar
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -47,3 +50,21 @@ jobs:
           name: cobertura-aneel
           path: tmp/coverage.csv
           retention-days: 15
+      - id: fim
+        shell: bash
+        run: echo 'ok=yes' >> "$GITHUB_OUTPUT"
+  repetir:
+    needs: atualizar
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && needs.atualizar.outputs.concluido != 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    outputs:
+      concluido: ${{ steps.fim.outputs.ok }}
+    steps: *sincronizar
+  recuperar:
+    needs: [atualizar, repetir]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && needs.atualizar.outputs.concluido != 'yes' && needs.repetir.outputs.concluido != 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps: *sincronizar
