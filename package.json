@@ -1,0 +1,45 @@
+{
+  "name": "conta-clara",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "review": "tsx scripts/samples.ts && node scripts/local.mjs",
+    "test:flow": "tsx scripts/samples.ts && node scripts/local.mjs --capture --test",
+    "test:public": "node scripts/public.mjs",
+    "capture": "node scripts/local.mjs --capture",
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "test": "tsx --test tests/*.test.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "postinstall": "node scripts/worker.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.121.0",
+    "gsap": "3.15.1",
+    "lucide-react": "1.96.0",
+    "next": "16.5.3",
+    "pdfjs-dist": "6.5.438",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "pdf-lib": "1.17.1",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

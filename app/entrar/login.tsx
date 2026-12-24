@@ -1,0 +1,160 @@
+"use client";
+import { useState } from "react";
+import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+const titles = {
+  login: "Entrar",
+  signup: "Criar conta",
+  reset: "Recuperar senha",
+  change: "Criar nova senha",
+};
+type Mode = keyof typeof titles;
+export default function Login({
+  initial,
+  error,
+}: {
+  initial: Mode;
+  error: boolean;
+}) {
+  const [mode, setMode] = useState(initial),
+    [show, toggle] = useState(false),
+    [busy, wait] = useState(false),
+    [msg, say] = useState(
+      error
+        ? "O link expirou ou foi aberto em outro navegador. Solicite outro."
+        : "",
+    ),
+    [sent, setSent] = useState(false);
+  function change(m: Mode) {
+    setMode(m);
+    toggle(false);
+    say("");
+    setSent(false);
+  }
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    wait(true);
+    say("");
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          email: String(f.get("email") || "").trim(),
+          password: f.get("password") || "",
+          remember: f.has("remember"),
+        }),
+      });
+      if (!res.ok) {
+        say((await res.json()).message);
+        return;
+      }
+      if (mode === "login" || mode === "change") {
+        location.replace("/app");
+        return;
+      }
+      setSent(true);
+    } catch {
+      say("Confira a conexão e tente novamente.");
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <section className="card stack">
+      <h1>{sent ? "Confira seu e-mail" : titles[mode]}</h1>
+      {sent ? (
+        <p>
+          Se o endereço puder receber o link, abra a mensagem neste navegador
+          para{" "}
+          {mode === "signup" ? "confirmar sua conta" : "redefinir sua senha"}.
+          Confira também o spam.
+        </p>
+      ) : (
+        <>
+          {(mode === "login" || mode === "signup") && (
+            <p className="notice">
+              As vendas ainda não estão abertas. A primeira análise exige
+              assinatura ativa.
+            </p>
+          )}
+          <form className="stack" onSubmit={submit}>
+            {mode !== "change" && (
+              <label>
+                E-mail
+                <input
+                  name="email"
+                  autoComplete="email"
+                  type="email"
+                  required
+                  placeholder="voce@exemplo.com"
+                />
+              </label>
+            )}
+            {mode !== "reset" && (
+              <label>
+                Senha
+                <span className="pass">
+                  <input
+                    name="password"
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    required
+                    type={show ? "text" : "password"}
+                    minLength={mode === "login" ? 1 : 8}
+                    placeholder={
+                      mode === "login" ? "Sua senha" : "8 caracteres ou mais"
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => toggle(!show)}
+                    aria-label={show ? "Ocultar senha" : "Mostrar senha"}
+                  >
+                    {show ? <EyeOff /> : <Eye />}
+                  </button>
+                </span>
+              </label>
+            )}
+            {mode === "login" && (
+              <label className="check">
+                <input type="checkbox" name="remember" />
+                Continuar conectado neste aparelho pessoal
+              </label>
+            )}
+            {msg && <p role="alert">{msg}</p>}
+            <button disabled={busy} className="btn">
+              {busy
+                ? "Aguarde…"
+                : mode === "reset"
+                  ? "Enviar link"
+                  : titles[mode]}
+              <ArrowRight />
+            </button>
+          </form>
+        </>
+      )}
+      {mode === "login" ? (
+        <>
+          <button className="link" onClick={() => change("reset")}>
+            Esqueci minha senha
+          </button>
+          <button className="secondary" onClick={() => change("signup")}>
+            Criar conta
+          </button>
+        </>
+      ) : (
+        <button className="link" onClick={() => change("login")}>
+          Voltar para entrar
+        </button>
+      )}
+      <Link href="/" className="link">
+        <ArrowLeft />
+        Voltar ao início
+      </Link>
+    </section>
+  );
+}
