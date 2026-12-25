@@ -15,6 +15,7 @@ const user = {
 };
 const log = [];
 let enabled = false;
+let failedDelivery = false;
 let writes = 0;
 const api = createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -22,6 +23,10 @@ const api = createServer((req, res) => {
   const p = url.pathname;
   res.setHeader("Content-Type", "application/json");
   const respond = (obj) => res.end(JSON.stringify(obj));
+  if (p === "/auth/v1/recover" && failedDelivery) {
+    res.statusCode = 400;
+    return respond({ message: "delivery error" });
+  }
   if (p === "/auth/v1/token" || p === "/auth/v1/verify")
     return respond({
       user,
@@ -235,6 +240,15 @@ try {
   await page.goto(base + "/auth/callback?recuperar=1&error=access_denied");
   await page.getByText(/Esse link venceu/).waitFor();
   assert.equal(await page.locator("input[name=password]").count(), 0);
+  failedDelivery = true;
+  await page.locator("input[name=email]").fill(user.email);
+  await click("Enviar link");
+  await page
+    .getByText(/Confira o e-mail e tente novamente em alguns minutos/)
+    .waitFor();
+  assert.ok(
+    await page.getByRole("button", { name: "Enviar link" }).isEnabled(),
+  );
   console.log(
     "OK contrato local de recuperação, cadastro bloqueado, login, PWA, revogação, bloqueio, saída e recuperação",
   );

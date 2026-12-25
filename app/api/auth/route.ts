@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       return invalid(
         error.status === 429
           ? "Limite de envios atingido. Tente novamente mais tarde."
-          : "Não foi possível enviar o link. O envio de e-mails pode estar limitado nesta prévia.",
+          : "Não foi possível enviar o link. Confira o e-mail e tente novamente em alguns minutos.",
       );
   }
   return Response.json({});
