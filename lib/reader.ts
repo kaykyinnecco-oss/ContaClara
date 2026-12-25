@@ -254,6 +254,9 @@ export async function readPdf(
     stopAtErrors: true,
   });
   const lines: string[] = [];
+  const timer = setTimeout(() => {
+    void task.destroy().catch(() => {});
+  }, 30000);
   try {
     const doc = await task.promise;
     if (doc.numPages > 8) throw Error("pages");
@@ -272,7 +275,8 @@ export async function readPdf(
         : "PDF incompleto ou incompatível. Baixe novamente, com até 8 páginas.",
     );
   } finally {
-    await task.destroy();
+    clearTimeout(timer);
+    await task.destroy().catch(() => {});
   }
   progress("Conferindo os valores…");
   return parse(lines, owner, providers, true);

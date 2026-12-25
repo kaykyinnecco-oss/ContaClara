@@ -161,6 +161,52 @@ export default async function test(page) {
   assert.doesNotMatch(summary, /00009992|60444437000146/);
   await page.keyboard.press("Escape");
   await page.pdf({ path: "tmp/relatorio.pdf", format: "A4" });
+  await click("Revisar dados da fatura");
+  await page.locator("[name=total]").fill("164,00");
+  await page.getByRole("checkbox", { name: /Conferi/ }).check();
+  await click("Sim, explicar minha conta");
+  await page
+    .locator(".amount")
+    .filter({ hasText: /164,00/ })
+    .waitFor();
+  await click("Contas anteriores");
+  assert.equal(await page.locator(".history").count(), 3);
+  await page.keyboard.press("Escape");
+  await click("Revisar dados da fatura");
+  await page.locator("[name=save]").uncheck();
+  await page.locator("[name=total]").fill("99999,99");
+  await page.getByRole("checkbox", { name: /Conferi/ }).check();
+  await click("Sim, explicar minha conta");
+  await page
+    .locator(".amount")
+    .filter({ hasText: /99.999,99/ })
+    .waitFor();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
+  await page.reload();
+  await page.locator(".amount").waitFor();
+  await click("Contas anteriores");
+  assert.equal(
+    await page
+      .locator(".history")
+      .filter({ hasText: /164,00/ })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .locator(".history")
+      .filter({ hasText: /99.999,99/ })
+      .count(),
+    0,
+  );
+  await page.keyboard.press("Escape");
+
   await click("Meu acesso");
   await click("Sair");
   await page.waitForURL("**/entrar");

@@ -423,7 +423,7 @@ export default function Workspace() {
         : "Falha de conexão. Tente de novo.",
     );
   }
-  async function load(file: File, a: Session) {
+  async function load(file: File, a: Session, available = providers) {
     say("");
     try {
       wait("Preparando sua fatura…");
@@ -433,7 +433,7 @@ export default function Workspace() {
         return;
       }
       const { readPdf } = await import("@/lib/reader");
-      const result = await readPdf(file, a.id, wait, providers);
+      const result = await readPdf(file, a.id, wait, available);
       setBill(result);
     } catch (e) {
       fail(e);
@@ -443,8 +443,12 @@ export default function Workspace() {
   }
   const loadShared = useEffectEvent(load);
   useEffect(() => {
+    if (error) document.getElementById("invoice-error")?.focus();
+  }, [error]);
+  useEffect(() => {
     const main = document.querySelector("main");
     const hide = () => {
+      document.querySelector("dialog[open]")?.removeAttribute("open");
       if (main) main.hidden = true;
       window.speechSynthesis?.cancel();
     };
@@ -505,7 +509,7 @@ export default function Workspace() {
           if (key || q.has("falha")) {
             window.history.replaceState(null, "", "/app");
             reset();
-            if (key) await loadShared(await receive(key), a);
+            if (key) await loadShared(await receive(key), a, agencies);
             else say("Escolha novamente o PDF, com até 8 MB.");
           }
         }
@@ -528,6 +532,7 @@ export default function Workspace() {
         compatible: true,
       });
       list(result.history);
+      if (bill) window.scrollTo(0, 0);
       remember(persist);
       select(result.current);
       setBill(undefined);
@@ -593,9 +598,9 @@ export default function Workspace() {
       </header>
       <div className="stack content" aria-busy={!!busy}>
         {error && (
-          <div role="alert">
+          <div role="alert" id="invoice-error" tabIndex={-1}>
             {error}
-            {!session && (
+            {(!session || !providers.length) && (
               <button className="link" onClick={() => location.reload()}>
                 Tentar de novo
               </button>

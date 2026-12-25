@@ -855,3 +855,29 @@ dialog .history small {
     display: none !important;
   }
 }
+.upload h1,
+.auth h1 {
+  text-wrap: balance;
+}
+.review summary,
+.review small {
+  overflow-wrap: anywhere;
+}
+#invoice-error {
+  scroll-margin: 24px;
+}
+@media (max-width: 360px) {
+  .row {
+    gap: 6px;
+  }
+  .rows {
+    padding-inline: 12px;
+  }
+}
+@media print {
+  .amount,
+  .answer,
+  .print .pair {
+    break-inside: avoid;
+  }
+}

@@ -93,7 +93,14 @@ export default function Review({
         start: f.get("start"),
         end: f.get("end"),
         consumed: number(f, "consumed"),
-        generation: b.generation,
+        generation:
+          b.start === f.get("start") &&
+          b.end === f.get("end") &&
+          b.unit === unit &&
+          b.profile === f.get("profile") &&
+          b.cnpj === cnpj
+            ? b.generation
+            : undefined,
         total,
         charges,
         ...readings,
@@ -106,7 +113,7 @@ export default function Review({
         taxPercent: number(f, "taxPercent"),
         extra: cents(f, "extra"),
         constant: f.has("constant"),
-        rate: b.rate,
+        rate: b.cnpj === cnpj ? b.rate : undefined,
         city:
           String(f.get("city") || "")
             .toUpperCase()
@@ -119,7 +126,7 @@ export default function Review({
       if (!parsed.success)
         throw Error(
           parsed.error.issues.find((i) => i.code === "custom")?.message ||
-            "Confira o município, o período, o consumo e os valores. Use zero apenas quando constar na fatura.",
+            "Confira o período, o consumo e os valores. Use zero apenas quando constar na fatura.",
         );
       if (fixture) parsed.data.distributor = "Enel Rio";
       onSubmit(parsed.data, f.has("save"));
@@ -297,6 +304,10 @@ export default function Review({
               ))}
             </select>
           </label>
+          <small>
+            Se não souber como os impostos e a iluminação são cobrados, deixe os
+            próximos campos em branco. Você ainda verá seu resumo.
+          </small>
           <label>
             Tributos efetivos (%)
             <input
