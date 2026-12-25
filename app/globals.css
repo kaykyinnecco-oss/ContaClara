@@ -881,3 +881,89 @@ dialog .history small {
     break-inside: avoid;
   }
 }
+.auth .card {
+  box-shadow: 0 20px 56px #04153740;
+  border-color: #d3e2f7;
+}
+.auth .card > p {
+  color: #344c6c;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.auth .card > .link:last-child {
+  font-weight: 600;
+  color: #354f77;
+}
+.auth .check {
+  align-items: flex-start;
+}
+.auth input::placeholder,
+.review input::placeholder {
+  color: #536785;
+  opacity: 1;
+}
+.workspace .amount strong,
+.workspace .pair b,
+.workspace .saved strong {
+  font-variant-numeric: tabular-nums;
+}
+.workspace .answer p,
+.workspace .inside p,
+.workspace dialog p {
+  text-wrap: pretty;
+}
+.workspace dialog .history {
+  gap: 3px;
+}
+.workspace dialog .history b {
+  color: var(--blue);
+}
+.workspace dialog .history + button {
+  width: 48px;
+  min-height: 48px;
+}
+.workspace .print small {
+  line-height: 1.35;
+}
+@media print {
+  .workspace .amount strong,
+  .workspace .amount span {
+    text-shadow: none;
+  }
+  .workspace .content {
+    gap: 9px;
+  }
+  .workspace .print {
+    gap: 5px;
+  }
+  .workspace .print .pair {
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace .print h2 {
+    font-size: 14pt;
+  }
+  .workspace .print small {
+    font-size: 9.5pt;
+  }
+}
+@media print {
+  .printEstimate {
+    break-inside: avoid;
+    border: 1px solid #a7c2de;
+    border-left: 4px solid #164e99;
+    border-radius: 8px;
+    padding: 7px 12px;
+    margin-block: 4px;
+  }
+  .workspace .printEstimate .pair {
+    border-bottom: 0;
+  }
+  .printEstimate .pair:last-child {
+    font-weight: 750;
+    color: #07594b;
+  }
+  .workspace .print h3 {
+    font-size: 11pt;
+    break-after: avoid;
+  }
+}

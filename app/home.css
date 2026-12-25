@@ -239,18 +239,6 @@ em {
   background: #192338;
   border-radius: 10px;
 }
-
-.showcase figcaption {
-  position: relative;
-  top: 33px;
-  display: inline-block;
-  font-size: 0.8rem;
-  font-weight: 550;
-  text-shadow: 0 1px 5px #000;
-  background: #061835b8;
-  padding: 3px 11px;
-  border-radius: 20px;
-}
 .section {
   padding-block: clamp(54px, 6vw, 92px);
 }
@@ -414,7 +402,7 @@ html:has(.gallery dialog[open]) {
   background: linear-gradient(#ffdb55, #ffaf23);
 }
 .bars b {
-  font-size: 1.25rem;
+  font-size: min(1.25rem, 8cqi);
 }
 .bars div:first-child b {
   color: white;
@@ -496,6 +484,7 @@ footer {
   display: block;
 }
 .story .chart {
+  container-type: inline-size;
   background: linear-gradient(135deg, #1d4684, #102e5b);
   box-shadow: 0 28px 64px #020d273b;
 }
@@ -506,22 +495,24 @@ footer {
   color: var(--solar);
 }
 .chart table {
+  font-size: min(0.98rem, 6.25cqi);
   font-variant-numeric: tabular-nums;
 }
 .bars > div {
-  width: 40%;
-  max-width: 145px;
+  width: 46%;
+  max-width: 150px;
 }
 
 .bars strong {
-  font-size: 1rem;
+  font-size: min(1rem, 7.5cqi);
 }
 .bars b {
   font-variant-numeric: tabular-nums;
 }
 .savings {
+  --diameter: min(80vw, clamp(10.5rem, 15vw, 12.5rem));
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(275px, 32%);
+  grid-template-columns: var(--diameter) minmax(0, 1fr) minmax(290px, 32%);
   align-items: center;
   gap: clamp(24px, 4vw, 60px);
   margin-top: clamp(36px, 5vw, 78px);
@@ -529,8 +520,13 @@ footer {
   border-top: 1px solid #bfd3ff47;
 }
 .ring {
-  width: min(100%, clamp(10rem, 15vw, 12.5rem));
-  aspect-ratio: 1;
+  /* Keep both axes independent of the grid's intrinsic text sizing. */
+  width: var(--diameter);
+  height: var(--diameter);
+  flex: none;
+  place-self: center;
+  container-type: inline-size;
+  aspect-ratio: 1 / 1;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -547,17 +543,24 @@ footer {
   height: 84%;
   border-radius: 50%;
   display: grid;
-  align-content: center;
+  place-content: center;
+  justify-items: center;
+  gap: 2cqi;
   text-align: center;
-  font:
-    700 2.75rem/1.05 Barlow,
-    sans-serif;
+  white-space: nowrap;
+  overflow-wrap: normal;
   background: #0b2551;
   color: var(--solar);
 }
+.ring strong {
+  font:
+    700 min(3.2rem, 27cqi)/1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 .ring small {
   font:
-    550 0.975rem/1.6 DM,
+    600 min(1.125rem, 10cqi)/1.2 DM,
     sans-serif;
   color: white;
 }
@@ -667,9 +670,13 @@ footer {
   color: var(--muted);
   line-height: 1.6;
 }
-@media (max-width: 1000px) {
+@media (min-width: 801px) and (max-width: 1100px) {
   .savings {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: var(--diameter) minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .ring {
+    grid-row: span 2;
   }
   .savings dl {
     grid-column: 2;
@@ -746,7 +753,7 @@ footer {
 }
 @media (max-width: 400px) {
   .chart .bars b {
-    font-size: 1.08rem;
+    font-size: min(1.12rem, 8cqi);
   }
   .chart td,
   .chart th {
@@ -865,9 +872,6 @@ footer nav {
     width: min(64vw, 267px);
     margin: 0 4% 0 0;
   }
-  .showcase figcaption {
-    top: 24px;
-  }
   .phone {
     transform: perspective(1400px) rotateY(-7deg) rotateZ(5deg);
   }
@@ -950,7 +954,7 @@ footer nav {
     font-size: 2.25rem;
   }
   .chart table {
-    font-size: 0.84rem;
+    font-size: min(0.94rem, 6.25cqi);
   }
   .slide span {
     font-size: 1rem;
@@ -980,5 +984,104 @@ footer nav {
   .home * {
     animation: none !important;
     transition: none !important;
+  }
+}
+.galleryHint span:last-child {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .galleryHint span:first-child {
+    display: none;
+  }
+  .galleryHint span:last-child {
+    display: inline;
+  }
+}
+.home .chart,
+.home .steps article,
+.home .plan,
+.home .savings > div {
+  min-width: 0;
+}
+.home .story p,
+.home .steps p,
+.home .offer p,
+.home .faq p {
+  text-wrap: pretty;
+}
+.home .story .signature {
+  line-height: 1.3;
+}
+.story .chart summary,
+.home .faq summary,
+.savings summary {
+  gap: 1rem;
+}
+.home summary:after {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.home .savings dd,
+.home .story p b {
+  white-space: nowrap;
+}
+.plan .monthly {
+  font-variant-numeric: tabular-nums;
+}
+.home .offer .plan li svg {
+  width: 1.18em;
+  height: 1.18em;
+  stroke-width: 2.4;
+}
+.home .offer .plan li {
+  gap: 0.75rem;
+}
+.home .offer .plan h3 svg {
+  color: #9e5600;
+}
+.home .offer .plan small {
+  text-align: center;
+}
+.gallery .galleryHint {
+  color: #334e73;
+  line-height: 1.45;
+}
+@media (min-width: 801px) {
+  .stage {
+    padding-bottom: 74px;
+  }
+  .offer > div:first-child p {
+    line-height: 1.55;
+    max-width: 31em;
+  }
+}
+@media (max-width: 800px) {
+  .hero .stage {
+    padding-bottom: 58px;
+  }
+  .savings {
+    gap: 22px;
+  }
+  .home .savings dl {
+    padding: 10px 18px 8px;
+    background: #ffffff09;
+    border: 1px solid #ffffff26;
+    border-radius: 18px;
+  }
+  .home .savings dl div:last-child {
+    margin-top: 3px;
+  }
+  .home .savings dl div:last-child dd {
+    font-size: 1.2rem;
+  }
+  .story .chart summary,
+  .home .savings summary {
+    padding: 8px 0;
+  }
+  .home .offer .plan {
+    gap: 14px;
+  }
+  .home .steps article {
+    padding-top: 20px;
   }
 }

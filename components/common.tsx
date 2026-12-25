@@ -27,7 +27,7 @@ export function Plan({
       <div>
         <small>Assinatura</small>
         <h2>
-          {price ? money(price) : "Valor indisponível"} <small>/ mês</small>
+          {money(price)} <small>/ mês</small>
         </h2>
       </div>
       <ul>
@@ -50,16 +50,13 @@ export function Plan({
               Periodicidade<b>Mensal</b>
             </div>
             <div className="pair">
-              Valor por mês<b>{price ? money(price) : "Indisponível"}</b>
+              Valor por mês<b>{money(price)}</b>
             </div>
             <div className="pair">
               Total hoje<b>{money(0)}</b>
             </div>
           </div>
-          <small>
-            Renovação mensal até o cancelamento. As condições finais serão
-            apresentadas antes da contratação.
-          </small>
+          <small>A assinatura se renova a cada mês até o cancelamento.</small>
           <h3>Pagamento</h3>
         </>
       )}

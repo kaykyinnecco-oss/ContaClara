@@ -1,3 +1,4 @@
+import { checkCopy } from "./check-copy.mjs";
 import { PDFDocument } from "pdf-lib";
 import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -47,6 +48,7 @@ export default async function test(page) {
   assert.match(await page.locator(".saved").innerText(), /407,00/);
   await click("Contas anteriores");
   assert.equal(await page.locator(".history").count(), 3);
+  checkCopy(await page.locator("main").innerText(), "resultado e histórico");
   await page.screenshot({ path: "tmp/historico.png" });
   await page.getByLabel("Excluir Outubro de 2026").click();
   await click("Cancelar");
@@ -157,6 +159,8 @@ export default async function test(page) {
   const summary = (await page.getByText("Resumo copiado.").count())
     ? await page.evaluate(() => navigator.clipboard.readText())
     : await page.locator("dialog[open]").innerText();
+  checkCopy(summary, "resumo compartilhado");
+  checkCopy(await page.locator(".print").textContent(), "relatório mensal");
   assert.match(summary, /407,35/);
   assert.doesNotMatch(summary, /00009992|60444437000146/);
   await page.keyboard.press("Escape");

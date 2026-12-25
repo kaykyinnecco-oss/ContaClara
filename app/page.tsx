@@ -64,8 +64,8 @@ export default function Home() {
               <em>conta de luz?</em>
             </h1>
             <p>
-              Veja o que foi abatido, por que ainda houve cobrança e o que mudou
-              desde o mês passado.
+              Veja quanto os créditos abateram, o que você ainda paga e por que
+              o valor mudou de um mês para o outro.
             </p>
             <a href="#como" className="btn">
               Ver como funciona
@@ -86,13 +86,12 @@ export default function Home() {
                 />
               </div>
             </div>
-            <figcaption>Simulação ilustrativa</figcaption>
           </figure>
         </div>
       </section>
       <section id="como" className="wrap section">
         <div className="sectionTitle">
-          <h2>O produto por dentro</h2>
+          <h2>O Conta Clara por dentro</h2>
           <p>Da leitura da fatura à estimativa de economia.</p>
         </div>
         <Gallery />
@@ -128,15 +127,16 @@ export default function Home() {
           <div>
             <div className="signature">
               <SunMedium />
-              Simulação ilustrativa
+              Entenda seus créditos de energia
             </div>
             <h2>
               O consumo foi igual. <em>Por que a conta subiu?</em>
             </h2>
             <p>
-              A casa usou 300 kWh da rede nos dois meses. Em novembro, os
-              últimos 80 kWh de créditos acumulados reduziram a conta em{" "}
-              <b>R$ 68,00</b>. Em dezembro, o saldo já tinha acabado.
+              Imagine duas contas com o mesmo consumo de 300 kWh da rede. Em
+              novembro, os últimos 80 kWh de créditos acumulados reduziram a
+              conta em <b>R$ 68,00</b>. Em dezembro, esses créditos já tinham
+              acabado.
             </p>
           </div>
           <div className="chart">
@@ -179,7 +179,7 @@ export default function Home() {
               </tbody>
             </table>
             <details>
-              <summary>Como chegou a R$ 163,00?</summary>
+              <summary>O que compõe os R$ 163,00?</summary>
               <p>
                 R$ 88,00 pela energia que ficou sem compensação, R$ 55,00 pelo
                 uso da rede e R$ 20,00 de iluminação pública.
@@ -194,21 +194,23 @@ export default function Home() {
             aria-label="Redução estimada de 71,4% na conta de dezembro"
           >
             <span>
-              71,4%<small>de redução</small>
+              <strong>71,4%</strong>
+              <small>de redução</small>
             </span>
           </div>
           <div>
-            <h3>Quanto o solar economizou em dezembro?</h3>
+            <h3>Quanto essa casa economizaria em dezembro?</h3>
             <p>
-              Na simulação, a casa consumiu 500 kWh, incluindo 200 kWh usados
-              diretamente das placas.
+              Se a casa usasse mais 200 kWh diretamente das placas, o consumo
+              total seria de 500 kWh. Sem energia solar, a conta seria estimada
+              em R$ 570,00.
             </p>
             <details>
               <summary>Como é feita a estimativa?</summary>
               <p>
-                Comparamos a fatura com o que a casa pagaria pelo consumo total
-                sem as placas. O cálculo em reais depende da geração informada e
-                das tarifas e regras aplicáveis ao período.
+                Dos R$ 570,00 estimados sem as placas, subtraímos os R$ 163,00
+                da fatura. A diferença é de R$ 407,00. A estimativa depende da
+                energia gerada, das tarifas e das regras do período.
               </p>
             </details>
           </div>
@@ -234,10 +236,10 @@ export default function Home() {
             <SunMedium />
             Assinatura
           </div>
-          <h2>Entenda cada mês da sua energia solar.</h2>
+          <h2>Acompanhe sua economia mês a mês.</h2>
           <p>
-            Quando o valor mudar, compare as contas e veja o que pesou mais no
-            mês.
+            Descubra quanto suas placas economizaram, entenda cada cobrança e
+            acompanhe a evolução das suas contas em um só lugar.
           </p>
         </div>
         <div className="plan stack">
@@ -275,9 +277,10 @@ export default function Home() {
           <details>
             <summary>Quais contas são aceitas?</summary>
             <p>
-              Você pode preencher os dados de qualquer distribuidora cadastrada.
-              Em PDFs com texto selecionável, o leitor tenta identificar os
-              campos. Confira os valores antes de continuar.
+              Use o PDF original da distribuidora, com texto selecionável e sem
+              senha. Confira os valores lidos e complete o que faltar. Você
+              também pode preencher a conta à mão para qualquer distribuidora
+              cadastrada.
             </p>
           </details>
           <details>
@@ -299,18 +302,18 @@ export default function Home() {
           <details>
             <summary>Quando consigo ver a economia em reais?</summary>
             <p>
-              A estimativa exige dados de consumo, geração e injeção, uma tarifa
-              residencial B1 convencional vigente e as regras aplicáveis à
-              instalação. Se faltar alguma informação, você ainda pode consultar
-              o resumo da fatura.
+              Para estimar o valor, precisamos saber quanto você consumiu,
+              quanto as placas geraram e quanto voltou para a rede. Também
+              conferimos a tarifa residencial B1 convencional do período e as
+              regras da instalação. Mesmo sem a estimativa, você pode consultar
+              o resumo da conta.
             </p>
           </details>
           <details>
             <summary>Minha fatura fica salva?</summary>
             <p>
-              O PDF é lido no seu dispositivo. Só o resumo é salvo na sua conta,
-              se você escolher essa opção. Você pode excluí-lo em Contas
-              anteriores.
+              O PDF fica no seu aparelho. Se você quiser, pode salvar o resumo
+              no histórico e excluí-lo em Contas anteriores.
             </p>
           </details>
         </div>

@@ -16,7 +16,7 @@ function number(input: FormData, name: string) {
   const raw = String(input.get(name) || "").trim();
   if (!raw) return undefined;
   if (!/^-?\d+(?:[.,]\d+)?$/.test(raw))
-    throw Error("Use números sem separador de milhar. Exemplo 1250,30.");
+    throw Error("Digite o valor sem o ponto dos milhares, como 1250,30.");
   return Number(raw.replace(",", "."));
 }
 function cents(f: FormData, name: string) {
@@ -80,7 +80,7 @@ export default function Review({
           !f.has("partial"))
       )
         throw Error(
-          "Os itens não fecham com o total. Revise as cobranças ou indique que faltam itens.",
+          "A soma das cobranças difere do total. Confira os valores ou marque a opção Faltam itens.",
         );
       if (difference || !Object.keys(charges).length)
         charges.pending = difference;
@@ -193,7 +193,7 @@ export default function Review({
         </label>
       </div>
       <label>
-        Quanto veio (R$)
+        Total da fatura (R$)
         <input
           name="total"
           inputMode="decimal"
@@ -215,7 +215,7 @@ export default function Review({
         </small>
       </label>
       <label>
-        Como usa sua energia solar?
+        Como você usa a energia solar?
         <select
           name="profile"
           required
@@ -228,7 +228,7 @@ export default function Review({
         </select>
       </label>
       <details open={!b.unit}>
-        <summary>Solar e créditos em kWh</summary>
+        <summary>Energia e créditos em kWh</summary>
         <div className="stack">
           <small>
             Consulte as medições e o saldo de geração distribuída. Deixe em
@@ -269,7 +269,7 @@ export default function Review({
               type="checkbox"
               defaultChecked={!!b.charges?.pending}
             />
-            Faltam itens. Mostrar a diferença sem classificá-la.
+            Faltam itens. Mostrar a diferença como valor sem detalhamento.
           </label>
         </div>
       </details>
@@ -277,8 +277,9 @@ export default function Review({
         <summary>Dados para estimar a economia</summary>
         <div className="stack">
           <small>
-            Opcionais. Para a projeção em reais, informe também a iluminação nas
-            cobranças e a injeção nas medições.
+            Estes dados são opcionais. Para estimar a economia em reais, informe
+            também a iluminação pública em Cobranças e a energia injetada em
+            Energia e créditos.
           </small>
           <label>
             Município
@@ -316,8 +317,9 @@ export default function Review({
               defaultValue={value(b.taxPercent)}
             />
             <small>
-              Use a alíquota conjunta de ICMS, PIS e Cofins sobre a mesma base
-              de energia sem solar. Se houver faixas ou dúvida, deixe em branco.
+              Informe o percentual conjunto de ICMS, PIS e Cofins apenas se
+              incidirem sobre a mesma base de energia sem solar. Se houver
+              faixas ou dúvida, deixe em branco.
             </small>
           </label>
           <label>
@@ -337,8 +339,9 @@ export default function Review({
               type="checkbox"
               defaultChecked={b.constant}
             />
-            Confirmo uma única alíquota sem benefícios ou faixas e iluminação de
-            valor fixo no cenário sem solar.
+            Confirmo que, sem energia solar, haveria uma única alíquota de
+            impostos, sem benefícios ou faixas, e a iluminação pública teria
+            valor fixo.
           </label>
         </div>
       </details>
@@ -348,7 +351,7 @@ export default function Review({
       </label>
       <label className="check">
         <input type="checkbox" name="save" defaultChecked={save} />
-        Salvar no histórico e atualizar este mês, se já existir.
+        Salvar no histórico. Se este mês já estiver salvo, atualizar o resumo.
       </label>
       {error && <p role="alert">{error}</p>}
       <button className="btn" disabled={busy}>

@@ -1,9 +1,67 @@
+import { checkCopy, checkSources } from "./check-copy.mjs";
 import { chromium, webkit } from "playwright";
 import { mkdirSync, existsSync } from "node:fs";
 import assert from "node:assert/strict";
+checkSources();
+async function checkPage(page) {
+  const content = await page
+    .locator("body")
+    .evaluate((el) =>
+      [
+        el.innerText,
+        ...Array.from(
+          el.querySelectorAll("details, [alt], [aria-label], [placeholder]"),
+          (e) =>
+            [
+              e.tagName === "DETAILS" ? e.textContent : "",
+              e.getAttribute("alt"),
+              e.getAttribute("aria-label"),
+              e.getAttribute("placeholder"),
+            ].join(" "),
+        ),
+      ].join(" "),
+    );
+  checkCopy(content, new URL(page.url()).pathname);
+}
+async function checkRing(page, context) {
+  const dims = await page.locator(".ring").evaluate((ring) => {
+    const box = ring.getBoundingClientRect();
+    const hole = ring.querySelector("span").getBoundingClientRect();
+    const strong = ring.querySelector("strong");
+    const caption = ring.querySelector("small");
+    const range = document.createRange();
+    range.selectNodeContents(strong);
+    const number = strong.getBoundingClientRect(),
+      label = caption.getBoundingClientRect();
+    const dx = Math.abs(
+      (number.left + number.right - box.left - box.right) / 2,
+    );
+    const dy = Math.abs((number.top + label.bottom - box.top - box.bottom) / 2);
+    return {
+      diameter: box.width,
+      outerError: Math.abs(box.width - box.height),
+      innerError: Math.abs(hole.width - hole.height),
+      dx,
+      dy,
+      lines: range.getClientRects().length,
+      fits:
+        range.getBoundingClientRect().width <= hole.width &&
+        label.width <= hole.width &&
+        label.bottom <= hole.bottom &&
+        number.top >= hole.top,
+    };
+  });
+  const info = context + " " + JSON.stringify(dims);
+  assert.ok(
+    dims.diameter >= 150 && dims.outerError < 1 && dims.innerError < 1,
+    info,
+  );
+  assert.ok(dims.dx < 2 && dims.dy < 2 && dims.fits, info);
+  assert.equal(dims.lines, 1, info);
+}
 const origin = process.env.TEST_URL || "http://localhost:3190";
 mkdirSync("tmp/screens", { recursive: true });
-const widths = [320, 360, 390, 430, 768, 1024, 1440];
+const widths = [320, 360, 390, 430, 768, 1024, 1440, 1920];
 const engines = [[chromium, { channel: process.env.CHANNEL || "chrome" }]];
 if (existsSync(webkit.executablePath())) engines.push([webkit, {}]);
 for (const [engine, opts] of engines) {
@@ -23,12 +81,20 @@ for (const [engine, opts] of engines) {
     for (const path of ["/", "/entrar"]) {
       await page.goto(origin + path, { waitUntil: "networkidle" });
       assert.equal(new URL(page.url()).origin, origin);
+      await checkPage(page);
       assert.doesNotMatch(
         await page.locator("body").innerText(),
         /assinatura indisponível|vendas ainda|simulação fictícia|convite|exemplo fictício|criar conta|preço previsto|em breve|assinar por|revisão local/i,
       );
       for (const width of widths) {
-        const height = width === 1024 ? 600 : width === 1440 ? 960 : 844;
+        const height =
+          width === 1024
+            ? 600
+            : width === 1440
+              ? 960
+              : width === 1920
+                ? 1080
+                : 844;
         await page.setViewportSize({ width, height });
         for (const scale of [100, 200]) {
           await page.evaluate(async (n) => {
@@ -42,6 +108,8 @@ for (const [engine, opts] of engines) {
             overflow <= 1,
             [engine.name(), path, width, scale, overflow].join(" "),
           );
+          if (path === "/")
+            await checkRing(page, [engine.name(), width, scale].join(" "));
           if (scale === 100)
             await page.screenshot({
               path:
@@ -73,8 +141,26 @@ for (const [engine, opts] of engines) {
         );
         assert.equal(await page.locator(".steps article").count(), 3);
         assert.equal(await page.locator(".faq summary").count(), 5);
-        await check(".story", /Simulação ilustrativa/);
-        await check(".savings", /R\$ 407,00/);
+        assert.equal(await page.locator(".showcase figcaption").count(), 0);
+        assert.equal(
+          await page.locator(".showcase img").getAttribute("src"),
+          "/resumo.webp",
+        );
+        assert.match(
+          await page.locator(".galleryHint").innerText(),
+          /^(Toque|Clique) em uma tela para ampliar$/,
+        );
+        await check(".story .signature", /Entenda seus créditos de energia/);
+        await check(
+          ".story",
+          /Imagine duas contas com o mesmo consumo de 300 kWh da rede/,
+        );
+        await check(".offer h2", /Acompanhe sua economia mês a mês/);
+        await check(".plan .monthly", /R\$\s*9,90/);
+        assert.equal(await page.locator(".bars > div").count(), 2);
+        assert.equal(await page.locator(".chart tbody tr").count(), 3);
+        assert.equal(await page.locator("footer a").count(), 5);
+        await check(".savings dl", /R\$ 407,00/);
         await check(".ring", /71,4%/);
         await page.getByText("Ver como funciona").click();
         await page.waitForURL("**/#como");
@@ -135,6 +221,7 @@ for (const [engine, opts] of engines) {
         );
         await page.getByText("Esqueci minha senha").click();
         await page.getByText("Enviar link").waitFor();
+        await checkPage(page);
         await page.getByText("Voltar para entrar").click();
       }
     }
@@ -158,6 +245,12 @@ for (const [engine, opts] of engines) {
     await page.getByText(/Esse link venceu/).waitFor();
     await page.goto(origin + "/entrar?recuperar=1");
     await page.getByText("Enviar link").waitFor();
+    await checkPage(page);
+    for (const path of ["/suporte", "/privacidade", "/termos"]) {
+      const response = await page.goto(origin + path);
+      assert.equal(response.status(), 200);
+      await checkPage(page);
+    }
     console.log(engine.name(), widths, "100% e 200%", failures);
     assert.deepEqual(failures, []);
   } finally {

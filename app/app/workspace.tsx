@@ -45,7 +45,7 @@ type Panel =
   | "Meu acesso"
   | "Contas anteriores"
   | "Compartilhar"
-  | "Excluir conta do histórico";
+  | "Excluir resumo do histórico";
 async function request(payload?: unknown) {
   const res = await fetch(
     "/api/data",
@@ -178,7 +178,7 @@ function Answer({
               {previous && titleMonth(previous).split(" ")[0].toLowerCase()}
             </>
           ) : (
-            <>Sem mês anterior comparável</>
+            <>Sem dados do mês anterior para comparar</>
           )}
         </small>
       </div>
@@ -197,7 +197,7 @@ function Answer({
             {b.consumed > 0
               ? " · " +
                 num((100 * b.offset) / b.consumed) +
-                "% da rede compensados"
+                "% do consumo da rede compensado"
               : ""}
             .
           </p>
@@ -252,8 +252,9 @@ function Answer({
                         ),
                     )}
                     <small>
-                      A injeção é a energia que saiu da casa para a rede. Os
-                      créditos permitem abater energia da conta.
+                      Energia injetada é a parte da geração que vai para a rede.
+                      Os créditos ajudam a abater o consumo da rede na conta de
+                      luz.
                     </small>
                   </>
                 ) : i === 1 ? (
@@ -306,8 +307,10 @@ function Answer({
                         <summary>Como calculamos</summary>
                         <div className="stack">
                           <p>
-                            Geração menos injeção dá o uso direto. Somamos o uso
-                            direto à energia retirada da rede.
+                            Da energia gerada pelas placas, descontamos o que
+                            foi para a rede. O restante foi usado em casa.
+                            Somamos esse valor ao consumo da rede para estimar o
+                            consumo total.
                           </p>
                           {data.memory.steps.map((step, i) => (
                             <small key={i}>{step}</small>
@@ -321,8 +324,9 @@ function Answer({
                     {b.profile && b.profile !== "local" ? null : b.injected ==
                       null ? (
                       <p>
-                        Falta a injeção física na fatura para calcular a
-                        economia.
+                        Para estimar a economia, precisamos saber quanta energia
+                        voltou para a rede. Procure “Energia injetada” na
+                        fatura.
                       </p>
                     ) : (
                       <form
@@ -354,8 +358,9 @@ function Answer({
                         <details>
                           <summary>Onde encontro esse número?</summary>
                           <p>
-                            Abra o app das placas, selecione as datas de leitura
-                            acima e copie a geração total do período, em kWh.
+                            No aplicativo das placas, selecione as duas datas de
+                            leitura acima e copie o total gerado no período, em
+                            kWh.
                           </p>
                         </details>
                         <button className="secondary">Estimar economia</button>
@@ -420,7 +425,7 @@ export default function Workspace() {
     say(
       e instanceof Error && !(e instanceof TypeError)
         ? e.message
-        : "Falha de conexão. Tente de novo.",
+        : "Confira sua conexão e tente novamente.",
     );
   }
   async function load(file: File, a: Session, available = providers) {
@@ -523,7 +528,7 @@ export default function Workspace() {
   }, []);
   async function analyze(b: Bill, persist = save) {
     say("");
-    wait("Conferindo o ciclo e os créditos…");
+    wait("Conferindo o período e os créditos…");
     try {
       const result = await request({
         action: "analyze",
@@ -545,7 +550,7 @@ export default function Workspace() {
   async function erase() {
     if (!target) return;
     dialog.current?.close();
-    wait("Excluindo…");
+    wait("Excluindo resumo…");
     try {
       const { history } = await request({
         action: "remove",
@@ -564,12 +569,12 @@ export default function Workspace() {
     if (!current) return;
     const text =
       titleMonth(current.bill.month) +
-      " · " +
+      " · Fatura de " +
       money(current.bill.total) +
       "\n" +
       current.text +
       (current.savings?.saved != null
-        ? "\nEconomia estimada de " + money(current.savings.saved)
+        ? "\nEconomia estimada de " + money(current.savings.saved) + "."
         : "");
     try {
       if (navigator.share) {
@@ -667,7 +672,7 @@ export default function Workspace() {
               <aside className="print">
                 <h2>Relatório mensal · {current.bill.distributor}</h2>
                 <p>
-                  Leitura de {date(current.bill.start)} a{" "}
+                  Período de leitura de {date(current.bill.start)} a{" "}
                   {date(current.bill.end)}
                 </p>
                 {Object.entries(current.bill.charges).map(([k, v]) => (
@@ -680,11 +685,11 @@ export default function Workspace() {
                   [
                     ["Consumo da rede", current.bill.consumed],
                     ["Compensação", current.bill.offset],
-                    ["Injeção", current.bill.injected],
+                    ["Energia enviada à rede", current.bill.injected],
                     ["Créditos usados", current.bill.used],
                     ["Saldo final", current.bill.balance],
-                    ["Geração", current.bill.generation],
-                    ["Uso direto", current.savings?.direct],
+                    ["Energia gerada pelas placas", current.bill.generation],
+                    ["Uso direto da energia solar", current.savings?.direct],
                     ["Consumo total estimado", current.savings?.consumed],
                   ] as const
                 ).map(
@@ -696,17 +701,27 @@ export default function Workspace() {
                       </p>
                     ),
                 )}
-                <p>
-                  {current.savings?.saved != null
-                    ? "Sem solar: " +
-                      money(current.savings.without!) +
-                      " · Economia estimada: " +
-                      money(current.savings.saved) +
-                      " (" +
-                      num(current.savings.percent!) +
-                      "%)"
-                    : "Dados insuficientes para estimar a economia em reais."}
-                </p>
+                {current.savings?.saved != null ? (
+                  <div className="printEstimate">
+                    <p className="pair">
+                      Conta estimada sem energia solar
+                      <b>{money(current.savings.without!)}</b>
+                    </p>
+                    <p className="pair">
+                      Economia estimada
+                      <b>
+                        {money(current.savings.saved)} (
+                        {num(current.savings.percent!)}%)
+                      </b>
+                    </p>
+                  </div>
+                ) : (
+                  <p>
+                    Os dados da fatura e da geração não permitem estimar a
+                    economia em reais.
+                  </p>
+                )}
+                {!!current.memory?.steps.length && <h3>Como calculamos</h3>}
                 {current.memory?.steps.map((v, i) => (
                   <small key={i}>{v}</small>
                 ))}
@@ -792,13 +807,13 @@ export default function Workspace() {
           {panel === "Ajuda" && (
             <>
               <p>
-                Escolha um PDF digital com texto. Se o formato não for
-                reconhecido, use Preencher manualmente. Valores em reais
-                dependem da modalidade e dos dados disponíveis.
+                Escolha o PDF original da distribuidora. Se não for possível ler
+                os dados, toque em Preencher manualmente. A estimativa em reais
+                depende do tipo de conta e dos dados informados.
               </p>
               <p>
-                PDF protegido ou digitalizado? Baixe uma segunda via com texto
-                selecionável.
+                Se o arquivo pedir senha ou for uma imagem, baixe uma segunda
+                via sem senha e com texto selecionável.
               </p>
               <Link className="link" href="/suporte">
                 Mais ajuda
@@ -843,7 +858,7 @@ export default function Workspace() {
             </>
           )}
           {panel === "Compartilhar" && <p>{shared}</p>}
-          {panel === "Excluir conta do histórico" && (
+          {panel === "Excluir resumo do histórico" && (
             <>
               <p>
                 Excluir o resumo de {target && titleMonth(target.month)}? Esta
@@ -870,7 +885,12 @@ export default function Workspace() {
                   {estimates.length === 1 ? "mês" : "meses"}
                 </div>
               )}
-              {!history.length && <p>Você ainda não salvou um resumo.</p>}
+              {!history.length && (
+                <p>
+                  Ao conferir a fatura, marque Salvar no histórico para ver o
+                  resumo aqui.
+                </p>
+              )}
               {history.map((s) => (
                 <div className="pair" key={s.bill.unit + s.bill.month}>
                   <button className="history" onClick={() => reset(s)}>
@@ -882,7 +902,7 @@ export default function Workspace() {
                     aria-label={"Excluir " + titleMonth(s.bill.month)}
                     onClick={() => {
                       remove(s.bill);
-                      show("Excluir conta do histórico");
+                      show("Excluir resumo do histórico");
                     }}
                   >
                     <Trash2 />

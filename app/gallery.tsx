@@ -162,7 +162,10 @@ export function Gallery() {
         ))}
       </div>
       {controls()}
-      <small>Simulação ilustrativa · Toque em uma tela para ampliar</small>
+      <small className="galleryHint">
+        <span>Toque em uma tela para ampliar</span>
+        <span>Clique em uma tela para ampliar</span>
+      </small>
       <dialog
         ref={ref}
         aria-label={slides[index][1]}

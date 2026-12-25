@@ -25,7 +25,7 @@ export default function Login({
       restricted
         ? "Acesso não autorizado. Use a conta do titular."
         : error
-          ? "Esse link venceu ou foi aberto em outro navegador. Peça um novo e abra no mesmo navegador."
+          ? "Esse link venceu ou foi aberto em outro navegador. Peça outro link e abra-o neste navegador."
           : "",
     ),
     [sent, setSent] = useState(false);
@@ -75,18 +75,26 @@ export default function Login({
       <h1>{sent ? "Confira seu e-mail" : titles[mode]}</h1>
       {sent ? (
         <p>
-          Se o envio estiver disponível, abra o link mais recente no mesmo
-          navegador em que fez o pedido para{" "}
-          {mode === "signup" ? "confirmar sua conta" : "redefinir sua senha"}.
-          Confira também o spam.
+          Para{" "}
+          {mode === "signup" ? "confirmar sua conta" : "redefinir sua senha"},
+          abra o link mais recente neste navegador. Se não encontrar a mensagem,
+          confira a pasta de spam.
         </p>
       ) : (
         <>
           {mode === "login" && (
-            <p>Entre para consultar suas faturas de energia.</p>
+            <p>Consulte suas faturas e acompanhe sua economia.</p>
+          )}
+          {mode === "change" && (
+            <p>
+              Use pelo menos 8 caracteres. Escolha uma senha que você não use em
+              outros sites.
+            </p>
           )}
           {mode === "reset" && (
-            <p>Informe seu e-mail para receber o link de recuperação.</p>
+            <p>
+              Digite o e-mail da sua conta para receber o link de recuperação.
+            </p>
           )}
           <form className="stack" onSubmit={submit}>
             {mode !== "change" && (
@@ -97,7 +105,7 @@ export default function Login({
                   autoComplete="email"
                   type="email"
                   required
-                  placeholder="voce@exemplo.com"
+                  placeholder="Seu e-mail"
                 />
               </label>
             )}
@@ -142,13 +150,18 @@ export default function Login({
             {mode === "login" && (
               <label className="check">
                 <input type="checkbox" name="remember" />
-                Continuar conectado neste aparelho pessoal
+                Manter o acesso neste aparelho pessoal
               </label>
             )}
             {msg && <p role="alert">{msg}</p>}
             <button disabled={busy} className="btn">
               {busy
-                ? "Aguarde…"
+                ? {
+                    login: "Entrando…",
+                    reset: "Enviando link…",
+                    change: "Salvando senha…",
+                    signup: "Criando conta…",
+                  }[mode]
                 : mode === "reset"
                   ? "Enviar link"
                   : titles[mode]}
