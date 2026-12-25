@@ -1,5 +1,7 @@
+import { limited } from "@/lib/access";
+import { salesEnabled } from "@/lib/payments";
 import { siteOrigin } from "@/lib/auth-origin";
-import { backend } from "@/lib/backend";
+import { account, backend } from "@/lib/backend";
 import { cookies } from "next/headers";
 import { z } from "zod";
 const form = z.object({
@@ -18,9 +20,20 @@ export async function POST(req: Request) {
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return invalid();
+  if (Number(req.headers.get("content-length")) > 4096) return invalid();
   const result = form.safeParse(await req.json().catch(() => null));
   if (!result.success) return invalid();
   const { email, password, mode, remember } = result.data;
+  if (mode === "signup" && !salesEnabled)
+    return Response.json({ message: "Cadastro fechado." }, { status: 403 });
+  if (
+    ["login", "reset", "signup"].includes(mode) &&
+    limited(req.headers.get("x-vercel-forwarded-for") || "direct")
+  )
+    return Response.json(
+      { message: "Aguarde um minuto e tente novamente." },
+      { status: 429 },
+    );
   const jar = await cookies();
   const db = await backend(mode === "change" ? undefined : remember);
   if (mode === "logout") {
@@ -32,13 +45,14 @@ export async function POST(req: Request) {
     return Response.json({});
   }
   if (mode === "change") {
-    const { data } = await db.auth.getUser();
+    const current = await account();
     if (
-      !data.user ||
+      !current?.paid ||
       password.length < 8 ||
       (await db.auth.updateUser({ password })).error
     )
       return invalid("Confira a nova senha ou solicite outro link.");
+    await db.auth.signOut({ scope: "others" });
     return Response.json({});
   }
   if (!z.email().safeParse(email).success)
@@ -61,6 +75,10 @@ export async function POST(req: Request) {
           ? "Confirme o e-mail antes de entrar."
           : "E-mail ou senha incorretos. Confira também se o cadastro foi confirmado.",
       );
+    if (!(await account())?.paid) {
+      await db.auth.signOut({ scope: "local" });
+      return invalid("E-mail ou senha incorretos ou acesso não autorizado.");
+    }
   } else {
     if (mode === "signup" && password.length < 8)
       return invalid("Use 8 caracteres ou mais.");

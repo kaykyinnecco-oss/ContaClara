@@ -14,7 +14,6 @@ const user = {
   aud: "authenticated",
 };
 const log = [];
-const proof = randomUUID().replaceAll("-", "").repeat(2);
 let enabled = false;
 let writes = 0;
 const api = createServer((req, res) => {
@@ -32,8 +31,7 @@ const api = createServer((req, res) => {
       expires_in: 3600,
     });
   if (p === "/auth/v1/user" || p === "/auth/v1/signup") return respond(user);
-  if (p === "/rest/v1/rpc/check_preview_access")
-    return respond(enabled && req.headers["x-cc-preview"] === proof);
+  if (p === "/rest/v1/rpc/check_owner_access") return respond(enabled);
   if (p === "/rest/v1/summaries" && req.method !== "GET") writes++;
   if (
     [
@@ -54,8 +52,7 @@ const server = spawn(
   {
     env: {
       ...process.env,
-      VERCEL_ENV: "preview",
-      CC_PREVIEW_PROOF: proof,
+      VERCEL_ENV: "production",
       SUPABASE_URL: "http://127.0.0.1:" + api.address().port,
       SUPABASE_PUBLISHABLE_KEY: randomUUID(),
     },
@@ -109,59 +106,106 @@ try {
   );
   await page.waitForURL("**/entrar?nova=1");
   assert.equal(await page.evaluate(() => location.hash), "");
-  await page.locator("input[name=password]").fill(randomUUID());
-  await click("Criar nova senha");
+  {
+    const next = randomUUID();
+    await page.locator("input[name=password]").fill(next);
+    await page.locator("input[name=confirm]").fill(next);
+    await click("Criar nova senha");
+  }
   await page.waitForURL("**/app");
-  await page.getByText("Testar com exemplo").waitFor();
-  await click("Meu acesso");
-  await click("Sair");
-  await page.waitForURL("**/entrar");
-  enabled = false;
-  await click("Criar conta");
-  await fill();
-  await click("Criar conta");
-  await page.getByText("Confira seu e-mail").waitFor();
+  const home = () => page.getByText("Escolher fatura em PDF").waitFor();
+  await home();
+  const post = async (action, origin = base) =>
+    page.request.post(base + "/api/data", {
+      headers: { origin },
+      data: { action },
+    });
+  assert.equal((await post("example")).status(), 400);
   assert.equal(
-    log
-      .find((x) => x.pathname === "/auth/v1/signup")
-      .searchParams.get("redirect_to"),
-    base + "/auth/callback",
-  );
-  await click("Voltar para entrar");
-  await fill();
-  await page.getByRole("checkbox").check();
-  await click("Entrar");
-  await page.getByText("Minha assinatura").waitFor();
-  assert.equal(
-    (
-      await page.request.post(base + "/api/data", {
-        headers: { origin: base },
-        data: { action: "history" },
-      })
-    ).status(),
+    (await post("history", "https://invalid.example")).status(),
     403,
   );
-  const example = async () =>
-    page.request.post(base + "/api/data", {
-      headers: { origin: base },
-      data: { action: "example" },
-    });
-  assert.equal((await example()).status(), 403);
-  enabled = true;
-  await page.reload();
-  await click("Testar com exemplo");
-  await page.getByText(/Simulação fictícia · Não entra/).waitFor();
-  await click("Quanto economizei?");
-  assert.match(await page.locator(".saved").innerText(), /407,00/);
+  assert.equal((await post("history")).status(), 200);
   assert.equal(writes, 0);
-  enabled = false;
-  assert.equal((await example()).status(), 403);
   await page.reload();
-  await page.getByText("Minha assinatura").waitFor();
+  await home();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await home();
+  const received = await page.evaluate(async () => {
+    const data = new FormData();
+    data.set(
+      "fatura",
+      new File(["%PDF-1.4"], "test.pdf", { type: "application/pdf" }),
+    );
+    const r = await fetch("/receber", { method: "POST", body: data });
+    const key = new URL(r.url).searchParams.get("receber");
+    const get = () =>
+      new Promise((resolve) => {
+        const c = new MessageChannel();
+        c.port1.onmessage = (e) => resolve(e.data?.size || 0);
+        navigator.serviceWorker.controller.postMessage({ key }, [c.port2]);
+      });
+    return [await get(), await get()];
+  });
+  assert.deepEqual(received, [8, 0]);
+  await page.context().setOffline(true);
+  await page.goto(base + "/app");
+  await page.getByText("Sem conexão", { exact: true }).waitFor();
+  await page.context().setOffline(false);
+  await page.reload();
+  await home();
+  await page.evaluate(async () => {
+    for (const reg of await navigator.serviceWorker.getRegistrations())
+      await reg.unregister();
+  });
+  await page.reload();
+  await home();
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await click("Meu acesso");
   await click("Sair");
   await page.waitForURL("**/entrar");
   assert.equal((await page.request.get(base + "/api/data")).status(), 401);
+  await page.goBack();
+  assert.equal(await page.locator(".upload").count(), 0);
+  await page.goto(base + "/entrar");
+  assert.equal(
+    (
+      await page.request.post(base + "/api/auth", {
+        headers: { origin: base },
+        data: {
+          mode: "signup",
+          email: user.email,
+          password: randomUUID(),
+          remember: false,
+        },
+      })
+    ).status(),
+    403,
+  );
+  enabled = false;
+  await fill();
+  await click("Entrar");
+  await page.locator("main [role=alert]").waitFor();
+  enabled = true;
+  await fill();
+  await page.getByRole("checkbox").check();
+  await click("Entrar");
+  await home();
+  assert.ok(
+    (await page.context().cookies()).some(
+      (c) => c.name.startsWith("sb-") && c.httpOnly && c.expires > 0,
+    ),
+  );
+  enabled = false;
+  for (const action of ["history", "analyze", "catalog", "remove"])
+    assert.equal((await post(action)).status(), 403);
+  await page.reload();
+  await page.waitForURL("**/entrar?restrito=1");
+  enabled = true;
+  await page.context().clearCookies();
+  await page.goto(base + "/app");
+  await page.waitForURL("**/entrar");
   await click("Esqueci minha senha");
   await page.locator("input[name=email]").fill(user.email);
   await click("Enviar link");
@@ -177,10 +221,14 @@ try {
   );
   await page.setViewportSize({ width: 360, height: 820 });
   await page.goto(link + "&code=" + randomUUID());
-  await page.locator("input[name=password]").fill(randomUUID());
-  await click("Criar nova senha");
+  {
+    const next = randomUUID();
+    await page.locator("input[name=password]").fill(next);
+    await page.locator("input[name=confirm]").fill(next);
+    await click("Criar nova senha");
+  }
   await page.waitForURL("**/app");
-  await page.getByText("Minha assinatura").waitFor();
+  await home();
   await click("Meu acesso");
   await click("Sair");
   await page.waitForURL("**/entrar");
@@ -188,7 +236,7 @@ try {
   await page.getByText(/Esse link venceu/).waitFor();
   assert.equal(await page.locator("input[name=password]").count(), 0);
   console.log(
-    "OK contrato local de convite, cadastro, login, simulação, revogação, bloqueio, saída e recuperação",
+    "OK contrato local de recuperação, cadastro bloqueado, login, PWA, revogação, bloqueio, saída e recuperação",
   );
 } finally {
   await browser.close();

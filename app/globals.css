@@ -763,3 +763,95 @@ dialog[open],
     padding: 17px;
   }
 }
+[hidden] {
+  display: none !important;
+}
+.auth {
+  padding: max(28px, env(safe-area-inset-top)) 16px
+    max(28px, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.auth .stack,
+.auth .pass,
+.auth .check,
+.auth form,
+.auth input,
+.auth label,
+.workspace .stack,
+.review details,
+.review summary {
+  min-width: 0;
+  max-width: 100%;
+}
+.auth .card {
+  margin-block: 0;
+}
+.auth .brand {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.auth .btn,
+.auth .link,
+.auth button,
+.workspace button,
+.review summary,
+.workspace summary {
+  min-height: 48px;
+}
+input,
+select {
+  scroll-margin-block: 90px;
+  max-width: 100%;
+}
+.review select {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.workspace {
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+  padding-top: env(safe-area-inset-top);
+}
+dialog {
+  max-height: 86dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+dialog .history {
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+}
+dialog .history small {
+  font-weight: 500;
+  font-size: 0.92rem;
+}
+.workspace .pair,
+.workspace .pair b,
+.answer,
+.saved,
+.row,
+.inside {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 480px) {
+  .datepair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth .brand {
+    font-size: 1.25rem;
+  }
+  .auth h1 {
+    font-size: 1.65rem;
+  }
+}
+@media print {
+  .workspace .secondary,
+  .workspace .link,
+  .workspace .help,
+  .workspace .bottom {
+    display: none !important;
+  }
+}

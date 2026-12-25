@@ -1,5 +1,5 @@
 import OwnerLink from "./entrar/invite";
-import { previewProof } from "@/lib/access";
+
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Connectivity } from "@/components/connectivity";
@@ -16,7 +16,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR">
       <body>
-        {previewProof(process.env) && <OwnerLink />}
+        <OwnerLink />
         <Connectivity />
         {children}
       </body>

@@ -1,6 +1,6 @@
 import { siteOrigin } from "@/lib/auth-origin";
 import { backend, account } from "@/lib/backend";
-import { previewProof } from "@/lib/access";
+
 import { z } from "zod";
 const body = z.strictObject({
   access_token: z.string().min(1).max(6000),
@@ -9,7 +9,7 @@ const body = z.strictObject({
 export async function POST(req: Request) {
   const reject = () => Response.json({ ok: false }, { status: 403 });
   if (
-    !previewProof(process.env) ||
+    Number(req.headers.get("content-length")) > 8000 ||
     req.headers.get("origin") !== siteOrigin(req.headers.get("host")) ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )

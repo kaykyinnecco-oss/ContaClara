@@ -1,12 +1,8 @@
-import { backend, price, reviewing } from "@/lib/backend";
+import { account } from "@/lib/backend";
 import { redirect } from "next/navigation";
 import Workspace from "./workspace";
 export default async function App() {
-  if (
-    !(await reviewing()) &&
-    !(await (await backend(undefined, true)).auth.getUser()).data.user
-      ?.email_confirmed_at
-  )
-    redirect("/entrar");
-  return <Workspace price={await price()} />;
+  const access = await account(true);
+  if (!access?.paid) redirect(access ? "/entrar?restrito=1" : "/entrar");
+  return <Workspace key={access.id} />;
 }

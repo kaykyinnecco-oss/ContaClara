@@ -12,17 +12,21 @@ type Mode = keyof typeof titles;
 export default function Login({
   initial,
   error,
+  restricted,
 }: {
   initial: Mode;
   error: boolean;
+  restricted: boolean;
 }) {
   const [mode, setMode] = useState(initial),
     [show, toggle] = useState(false),
     [busy, wait] = useState(false),
     [msg, say] = useState(
-      error
-        ? "Esse link venceu ou foi aberto em outro navegador. Peça um novo e abra no mesmo navegador."
-        : "",
+      restricted
+        ? "Acesso não autorizado. Use a conta do titular."
+        : error
+          ? "Esse link venceu ou foi aberto em outro navegador. Peça um novo e abra no mesmo navegador."
+          : "",
     ),
     [sent, setSent] = useState(false);
   function change(m: Mode) {
@@ -34,6 +38,10 @@ export default function Login({
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
+    if (mode === "change" && f.get("confirm") !== f.get("password")) {
+      say("As senhas não coincidem. Confira os dois campos.");
+      return;
+    }
     wait(true);
     say("");
     try {
@@ -74,11 +82,11 @@ export default function Login({
         </p>
       ) : (
         <>
-          {(mode === "login" || mode === "signup") && (
-            <p className="notice">
-              As vendas ainda não estão abertas. A primeira análise exige
-              assinatura ativa.
-            </p>
+          {mode === "login" && (
+            <p>Entre para consultar suas faturas de energia.</p>
+          )}
+          {mode === "reset" && (
+            <p>Informe seu e-mail para receber o link de recuperação.</p>
           )}
           <form className="stack" onSubmit={submit}>
             {mode !== "change" && (
@@ -95,7 +103,7 @@ export default function Login({
             )}
             {mode !== "reset" && (
               <label>
-                Senha
+                {mode === "change" ? "Nova senha" : "Senha"}
                 <span className="pass">
                   <input
                     name="password"
@@ -117,6 +125,18 @@ export default function Login({
                     {show ? <EyeOff /> : <Eye />}
                   </button>
                 </span>
+              </label>
+            )}
+            {mode === "change" && (
+              <label>
+                Confirme a nova senha
+                <input
+                  type="password"
+                  name="confirm"
+                  autoComplete="new-password"
+                  minLength={8}
+                  required
+                />
               </label>
             )}
             {mode === "login" && (
@@ -141,9 +161,6 @@ export default function Login({
         <>
           <button className="link" onClick={() => change("reset")}>
             Esqueci minha senha
-          </button>
-          <button className="secondary" onClick={() => change("signup")}>
-            Criar conta
           </button>
         </>
       ) : (

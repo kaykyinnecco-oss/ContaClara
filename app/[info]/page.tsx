@@ -16,7 +16,7 @@ const pages = {
     "Dados da conta",
     "O Supabase autentica seu e-mail e sua senha. Cookies mantêm sua sessão e permitem confirmar o e-mail no mesmo navegador. Use Sair ao terminar em um aparelho compartilhado.",
     "Dados da fatura",
-    "A leitura do PDF é local. O servidor recebe os dados de consumo e cobrança, datas, município quando identificado e um código derivado da instalação e do usuário. Não enviamos o PDF, nome, CPF ou endereço da fatura. O histórico autorizado fica no Supabase nos Estados Unidos.",
+    "A leitura do PDF é local. O servidor recebe os dados de consumo e cobrança, datas, município quando identificado e um código derivado da instalação e do usuário. Não enviamos o PDF, nome, CPF ou endereço da fatura. O histórico autorizado fica no Supabase.",
     "Seu controle",
     "Sem marcar a opção de salvar, o resumo fica apenas na sessão de análise. Exclua resumos salvos em Contas anteriores. Ao compartilhar, você escolhe o destino. A leitura em voz alta utiliza o recurso de voz do aparelho.",
   ],
@@ -26,8 +26,8 @@ const pages = {
     "O Conta Clara ajuda a interpretar contas de distribuidoras brasileiras. Use documentos próprios ou autorizados. A estimativa completa atende à modalidade residencial B1 convencional em um imóvel sem bateria ou rateio.",
     "Como interpretar o resultado",
     "As estimativas dependem da precisão da fatura e da geração informada. Confira sempre o documento original. O serviço não monitora equipamentos nem substitui a distribuidora para contestação de valores.",
-    "Assinatura",
-    "O acesso à análise exige assinatura ativa desde a primeira fatura. Criar uma conta não contrata o plano nem gera cobrança. A contratação mensal depende da aceitação das condições de pagamento.",
+    "Acesso pessoal",
+    "Use somente sua conta e documentos que você tem autorização para consultar.",
   ],
 };
 export function generateStaticParams() {

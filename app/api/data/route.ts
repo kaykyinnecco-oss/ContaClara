@@ -1,3 +1,4 @@
+import { siteOrigin } from "@/lib/auth-origin";
 import { account } from "@/lib/backend";
 import { schema, ruleSchema, explain, type Bill, type Rule } from "@/lib/bill";
 import { z } from "zod";
@@ -23,13 +24,18 @@ const requestSchema = z.discriminatedUnion("action", [
     compatible: z.literal(true),
   }),
   z.strictObject({ action: z.literal("history") }),
-  z.strictObject({ action: z.literal("example") }),
+
   z.strictObject({ action: z.literal("catalog") }),
 ]);
 const localMemory = new WeakMap<Bill, Memory>();
-const localBills = new Map(family.map((b) => [b.unit + b.month, b]));
+const localBills = new Map<string, Bill>(
+  process.env.NODE_ENV === "development"
+    ? family.map((b) => [b.unit + b.month, b])
+    : [],
+);
 export async function GET() {
   const a = await account();
+  if (a && !a.paid) return json({}, { status: 403 });
   return a
     ? json({
         paid: a.paid,
@@ -41,8 +47,7 @@ export async function GET() {
 }
 export async function POST(req: Request) {
   if (
-    req.headers.get("host") !==
-      new URL(req.headers.get("origin") || "https://invalid").host ||
+    req.headers.get("origin") !== siteOrigin(req.headers.get("host")) ||
     !req.headers.get("content-type")?.startsWith("application/json")
   )
     return json({}, { status: 403 });
@@ -54,10 +59,6 @@ export async function POST(req: Request) {
   if (!parsed.success) return json({}, { status: 400 });
   const body = parsed.data,
     { db, id, local } = a;
-  if (body.action === "example") {
-    if (!a.owner && !local) return json({}, { status: 403 });
-    return json({ current: explain(family[2], family[1], rule) });
-  }
   if (body.action === "catalog") {
     if (local) {
       const { catalog } = await import("@/tests/data/aneel.json");

@@ -21,7 +21,6 @@ export function siteOrigin(
   if (!host || !/^[a-z0-9.-]+(?::\d+)?$/i.test(host))
     throw Error("Host inválido");
   const loopback = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(host);
-  if (env.VERCEL && (loopback || env.VERCEL_ENV === "preview"))
-    throw Error("Configure CC_SITE_URL.");
+  if (env.VERCEL) throw Error("Configure CC_SITE_URL.");
   return (loopback ? "http://" : "https://") + host;
 }

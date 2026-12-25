@@ -1,12 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import {
-  Check,
-  ShieldCheck,
-  ArrowRight,
-  SunMedium,
-  LockKeyhole,
-} from "lucide-react";
+import { Check, ArrowRight, SunMedium } from "lucide-react";
 import { money } from "@/lib/bill";
 import { salesEnabled } from "@/lib/payments";
 export function Brand() {
@@ -24,14 +18,14 @@ export function Plan({
   price?: number;
   checkout?: boolean;
 }) {
-  return (
+  return salesEnabled && price ? (
     <div className="plan stack">
       <div className="eyebrow">
         <SunMedium />
         Plano mensal
       </div>
       <div>
-        <small>{salesEnabled ? "Assinatura" : "Preço previsto"}</small>
+        <small>Assinatura</small>
         <h2>
           {price ? money(price) : "Valor indisponível"} <small>/ mês</small>
         </h2>
@@ -69,39 +63,11 @@ export function Plan({
           <h3>Pagamento</h3>
         </>
       )}
-      {checkout && (
-        <p className="notice">
-          <ShieldCheck />
-          Nenhuma cobrança será feita agora. O pagamento está desativado.
-        </p>
-      )}
-      {checkout ? (
-        <>
-          <button className="secondary" disabled>
-            <LockKeyhole />
-            Assinatura indisponível
-          </button>
-          <small>
-            A primeira análise exige assinatura ativa. Consulte os{" "}
-            <Link href="/termos" style={{ textDecoration: "underline" }}>
-              termos de uso
-            </Link>
-            .
-          </small>
-        </>
-      ) : (
-        <>
-          <Link className="btn" href="/entrar?plano=1">
-            {salesEnabled && price
-              ? "Assinar por " + money(price) + "/mês"
-              : "Ver assinatura"}
-            <ArrowRight />
-          </Link>
-          <Link className="link" href="/entrar">
-            Já tenho acesso
-          </Link>
-        </>
+      {!checkout && (
+        <Link className="btn" href="/entrar?plano=1">
+          Assinar por {money(price)}/mês <ArrowRight />
+        </Link>
       )}
     </div>
-  );
+  ) : null;
 }

@@ -58,13 +58,11 @@ if (process.argv.includes("--capture")) {
       .webp({ quality: 94 })
       .toFile("public/" + name + ".webp");
   };
-  await shot("resumo");
-  await page.getByText("Quanto economizei?").click();
-  await page.evaluate(() =>
-    window.scrollTo(0, document.body.scrollHeight - innerHeight - 38),
-  );
-  await shot("economia");
+  await page.screenshot({ path: "tmp/resultado.png", fullPage: true });
   await page.getByText("Escolher outra fatura").click();
+  await page.locator("input[type=file]").waitFor({ state: "attached" });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: "tmp/inicio.png", fullPage: true });
   await shot("escolha");
   if (process.argv.includes("--test"))
     await (await import("./flow.mjs")).default(page);

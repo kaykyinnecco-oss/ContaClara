@@ -1,7 +1,32 @@
+import { PDFDocument } from "pdf-lib";
+import { existsSync } from "node:fs";
 import assert from "node:assert/strict";
 export default async function test(page) {
   page.setDefaultTimeout(10000);
   const click = (name) => page.getByText(name, { exact: true }).first().click();
+  const blank = await PDFDocument.create();
+  blank.addPage();
+  const invalid = [
+    [Buffer.from("não é PDF"), /não é um PDF/],
+    [Buffer.alloc(8 * 1024 * 1024 + 1), /até 8 MB/],
+    [Buffer.from(await blank.save()), /digitalizado/],
+  ];
+  if (existsSync("tmp/protected.pdf")) invalid.push([null, /protegido/]);
+  for (const [buffer, pattern] of invalid) {
+    await page
+      .locator("input[type=file]")
+      .setInputFiles(
+        buffer
+          ? { buffer, name: "teste.pdf", mimeType: "application/pdf" }
+          : "tmp/protected.pdf",
+      );
+    await page
+      .locator("main [role=alert]")
+      .filter({ hasText: pattern })
+      .waitFor();
+    await page.getByText("Preencher manualmente").waitFor();
+  }
+  console.log("Arquivos rejeitados com nova tentativa", invalid.length);
   for (const m of [10, 11, 12]) {
     await page
       .locator("input[type=file]")
@@ -22,6 +47,10 @@ export default async function test(page) {
   assert.match(await page.locator(".saved").innerText(), /407,00/);
   await click("Contas anteriores");
   assert.equal(await page.locator(".history").count(), 3);
+  await page.screenshot({ path: "tmp/historico.png" });
+  await page.getByLabel("Excluir Outubro de 2026").click();
+  await click("Cancelar");
+  assert.equal(await page.locator(".history").count(), 3);
   await page.getByLabel("Excluir Outubro de 2026").click();
   const response = page.waitForResponse((r) => r.url().endsWith("/api/data"));
   await click("Confirmar exclusão");
@@ -31,12 +60,7 @@ export default async function test(page) {
   assert.equal(await page.locator(".history").count(), 2);
   await page.locator(".history").last().click();
   await page.getByText("Novembro de 2026", { exact: true }).first().waitFor();
-  await click("Meu acesso");
-  await click("Detalhes da assinatura");
-  await page.getByText("Resumo da assinatura").waitFor();
-  await page.screenshot({ path: "tmp/checkout.png" });
-  await page.keyboard.press("Escape");
-  for (const width of [320, 360, 390, 430, 1280]) {
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     for (const scale of [100, 200]) {
       await page.evaluate(
@@ -70,7 +94,8 @@ export default async function test(page) {
   await page.evaluate(() => (document.documentElement.style.fontSize = "100%"));
   await click("Escolher outra fatura");
   await click("Preencher manualmente");
-  for (const width of [360, 390]) {
+  await page.locator(".review select").first().selectOption("33050071000158");
+  for (const width of [320, 360, 390, 430, 768, 1024, 1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
     assert.ok(
       await page.evaluate(

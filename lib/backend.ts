@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { previewProof } from "./access";
+import { accessAllowed } from "./access";
+import { salesEnabled } from "./payments";
 const url = () => process.env.SUPABASE_URL!;
 const key = () => process.env.SUPABASE_PUBLISHABLE_KEY!;
 export async function price() {
@@ -17,9 +18,7 @@ export async function price() {
 export async function backend(remember?: boolean, readOnly = false) {
   const jar = await cookies();
   const persistent = remember ?? jar.has("cc-remember");
-  const proof = previewProof(process.env);
   return createServerClient(url(), key(), {
-    global: { headers: proof ? { "x-cc-preview": proof } : {} },
     cookies: {
       getAll: () => jar.getAll(),
       setAll(items) {
@@ -50,22 +49,30 @@ export async function reviewing() {
     (await cookies()).get("cc-local")?.value === process.env.LOCAL_REVIEW
   );
 }
-export async function account() {
-  const db = await backend();
+export async function account(readOnly = false) {
+  const db = await backend(undefined, readOnly);
   if (await reviewing())
     return { db, id: "local", paid: true, local: true, owner: false };
   const {
     data: { user },
   } = await db.auth.getUser();
   if (!user?.email_confirmed_at) return null;
-  const { data, error } = await db
-    .from("subscriptions")
-    .select("user_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (error) throw Error("Não foi possível verificar a assinatura");
-  const owner =
-    !!previewProof(process.env) &&
-    (await db.rpc("check_preview_access")).data === true;
-  return { db, id: user.id, paid: !!data || owner, local: false, owner };
+  const { data: grant, error } = await db.rpc("check_owner_access");
+  const owner = !error && grant === true;
+  const subscribed =
+    salesEnabled &&
+    !!(
+      await db
+        .from("subscriptions")
+        .select("user_id")
+        .eq("user_id", user.id)
+        .maybeSingle()
+    ).data;
+  return {
+    db,
+    id: user.id,
+    paid: accessAllowed(owner, subscribed),
+    local: false,
+    owner,
+  };
 }

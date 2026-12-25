@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useRef, useEffectEvent } from "react";
-import { Brand, Plan } from "@/components/common";
+import { Brand } from "@/components/common";
 import {
   type Summary,
   type Bill,
@@ -34,7 +34,6 @@ import {
   LogOut,
   X,
   ShieldCheck,
-  ArrowLeft,
 } from "lucide-react";
 import Review from "./review";
 import type { Draft } from "@/lib/reader";
@@ -45,7 +44,6 @@ type Panel =
   | "Ajuda"
   | "Meu acesso"
   | "Contas anteriores"
-  | "Assinatura"
   | "Compartilhar"
   | "Excluir conta do histórico";
 async function request(payload?: unknown) {
@@ -59,11 +57,11 @@ async function request(payload?: unknown) {
         }
       : { cache: "no-store" },
   );
-  if (res.status === 401) location.replace("/entrar");
-  if (res.status === 403)
-    throw Error(
-      "Acesso indisponível. Entre novamente para conferir sua assinatura.",
-    );
+  if (res.status === 401 || res.status === 403) {
+    document.querySelector("main")?.setAttribute("hidden", "");
+    location.replace("/entrar" + (res.status === 403 ? "?restrito=1" : ""));
+    throw Error("Entre de novo para continuar.");
+  }
   if (!res.ok)
     throw Error(
       res.status === 400
@@ -137,11 +135,9 @@ function Audio({ text }: { text: string }) {
 function Answer({
   data,
   estimate,
-  example,
 }: {
   data: Summary;
   estimate: (n: number) => void;
-  example: boolean;
 }) {
   const [open, set] = useState(-1);
   const { bill: b, diff, text, heading, previous, savings: s } = data;
@@ -322,13 +318,8 @@ function Answer({
                         </div>
                       </details>
                     )}
-                    {example ? (
-                      <small>
-                        Simulação com 420 kWh de geração e 220 kWh injetados.
-                        Não altera seu histórico.
-                      </small>
-                    ) : b.profile &&
-                      b.profile !== "local" ? null : b.injected == null ? (
+                    {b.profile && b.profile !== "local" ? null : b.injected ==
+                      null ? (
                       <p>
                         Falta a injeção física na fatura para calcular a
                         economia.
@@ -393,10 +384,10 @@ async function receive(key: string) {
       if (e.data) resolve(e.data);
       else fail();
     };
-    navigator.serviceWorker.controller?.postMessage({ key }, [channel.port2]);
+    navigator.serviceWorker?.controller?.postMessage({ key }, [channel.port2]);
   });
 }
-export default function Workspace({ price }: { price?: number }) {
+export default function Workspace() {
   const [session, setSession] = useState<Session>(),
     [history, list] = useState<Summary[]>([]),
     [current, select] = useState<Summary>(),
@@ -408,7 +399,7 @@ export default function Workspace({ price }: { price?: number }) {
     [save, remember] = useState(false),
     [target, remove] = useState<Bill>(),
     [shared, share] = useState("");
-  const [example, setExample] = useState(false);
+
   const dialog = useRef<HTMLDialogElement>(null),
     started = useRef(false);
   function show(p: Panel) {
@@ -419,7 +410,7 @@ export default function Workspace({ price }: { price?: number }) {
     say("");
     setBill(undefined);
     select(s);
-    setExample(false);
+
     remember(!!s);
 
     dialog.current?.close();
@@ -435,7 +426,7 @@ export default function Workspace({ price }: { price?: number }) {
   async function load(file: File, a: Session) {
     say("");
     try {
-      wait("Verificando assinatura…");
+      wait("Preparando sua fatura…");
       const fresh = await request();
       if (!fresh.paid || fresh.id !== a.id) {
         location.reload();
@@ -451,6 +442,45 @@ export default function Workspace({ price }: { price?: number }) {
     }
   }
   const loadShared = useEffectEvent(load);
+  useEffect(() => {
+    const main = document.querySelector("main");
+    const hide = () => {
+      if (main) main.hidden = true;
+      window.speechSynthesis?.cancel();
+    };
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) location.reload();
+    };
+    const channel =
+      typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("cc-session")
+        : null;
+    if (channel)
+      channel.onmessage = () => {
+        hide();
+        location.replace("/entrar");
+      };
+    window.addEventListener("pagehide", hide);
+    window.addEventListener("pageshow", back);
+    return () => {
+      channel?.close();
+      window.removeEventListener("pagehide", hide);
+      window.removeEventListener("pageshow", back);
+    };
+  }, []);
+  useEffect(() => {
+    if (!session) return;
+    const validate = async () => {
+      if (document.visibilityState === "visible" && navigator.onLine) {
+        try {
+          const a = await request();
+          if (a.id !== session.id) location.reload();
+        } catch {}
+      }
+    };
+    document.addEventListener("visibilitychange", validate);
+    return () => document.removeEventListener("visibilitychange", validate);
+  }, [session]);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -469,7 +499,7 @@ export default function Workspace({ price }: { price?: number }) {
             ),
           );
           list(history);
-          reset(history[0]);
+          reset(a.local ? history[0] : undefined);
           const q = new URLSearchParams(location.search),
             key = q.get("receber");
           if (key || q.has("falha")) {
@@ -487,29 +517,7 @@ export default function Workspace({ price }: { price?: number }) {
     }
     void init();
   }, []);
-  async function simulate() {
-    say("");
-    wait("Preparando exemplo…");
-    try {
-      const result = await request({ action: "example" });
-      select(result.current);
-      setExample(true);
-      remember(false);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      fail(e);
-    } finally {
-      wait("");
-    }
-  }
   async function analyze(b: Bill, persist = save) {
-    if (example) {
-      say(
-        "A simulação usa geração fixa de 420 kWh e não altera seu histórico.",
-      );
-      window.scrollTo(0, 0);
-      return;
-    }
     say("");
     wait("Conferindo o ciclo e os créditos…");
     try {
@@ -550,7 +558,6 @@ export default function Workspace({ price }: { price?: number }) {
   async function send() {
     if (!current) return;
     const text =
-      (example ? "Simulação fictícia · " : "") +
       titleMonth(current.bill.month) +
       " · " +
       money(current.bill.total) +
@@ -600,16 +607,6 @@ export default function Workspace({ price }: { price?: number }) {
             {busy}
           </div>
         )}
-        {session && !session.paid && (
-          <>
-            <h1>Minha assinatura</h1>
-            <Plan price={price} checkout />
-            <Link className="link" href="/">
-              <ArrowLeft />
-              Voltar ao início
-            </Link>
-          </>
-        )}
         {session?.paid &&
           (bill ? (
             <Review
@@ -623,15 +620,10 @@ export default function Workspace({ price }: { price?: number }) {
             />
           ) : current ? (
             <>
-              {example && (
-                <p className="notice">
-                  Simulação fictícia · Não entra no histórico
-                </p>
-              )}
               <Answer
                 key={current.bill.month + current.bill.unit}
                 data={current}
-                example={example}
+
                 estimate={(n) => {
                   if (
                     !Number.isFinite(n) ||
@@ -647,7 +639,7 @@ export default function Workspace({ price }: { price?: number }) {
                   void analyze({ ...current.bill, generation: n });
                 }}
               />
-              {!example && current.bill.cnpj && (
+              {current.bill.cnpj && (
                 <button
                   className="secondary"
                   onClick={() => {
@@ -668,10 +660,7 @@ export default function Workspace({ price }: { price?: number }) {
                 Imprimir relatório ou salvar PDF
               </button>
               <aside className="print">
-                <h2>
-                  {example ? "Simulação fictícia" : "Relatório mensal"} ·{" "}
-                  {current.bill.distributor}
-                </h2>
+                <h2>Relatório mensal · {current.bill.distributor}</h2>
                 <p>
                   Leitura de {date(current.bill.start)} a{" "}
                   {date(current.bill.end)}
@@ -716,7 +705,6 @@ export default function Workspace({ price }: { price?: number }) {
                 {current.memory?.steps.map((v, i) => (
                   <small key={i}>{v}</small>
                 ))}
-                {session.local && <p>Revisão local para testes</p>}
               </aside>
               <button className="link" onClick={send}>
                 <Share2 />
@@ -773,11 +761,6 @@ export default function Workspace({ price }: { price?: number }) {
               </section>
             )
           ))}
-        {session?.owner && !example && !bill && !busy && (
-          <button className="link" onClick={simulate}>
-            Testar com exemplo
-          </button>
-        )}
         {session && (
           <nav className="bottom">
             {session.paid && (
@@ -810,7 +793,7 @@ export default function Workspace({ price }: { price?: number }) {
               </p>
               <p>
                 PDF protegido ou digitalizado? Baixe uma segunda via com texto
-                selecionável. A leitura ainda está em validação.
+                selecionável.
               </p>
               <Link className="link" href="/suporte">
                 Mais ajuda
@@ -818,25 +801,9 @@ export default function Workspace({ price }: { price?: number }) {
               </Link>
             </>
           )}
-          {panel === "Assinatura" && <Plan price={price} checkout />}
           {panel === "Meu acesso" && (
             <>
-              <p>
-                {session?.local
-                  ? "Revisão local"
-                  : session?.owner
-                    ? "Acesso privado de avaliação"
-                    : session?.paid
-                      ? "Assinatura ativa"
-                      : "Assinatura pendente"}
-              </p>
-              {session?.paid && !session.owner && (
-                <small>Plano mensal · {price && money(price)}</small>
-              )}
-              <button className="link" onClick={() => show("Assinatura")}>
-                Detalhes da assinatura
-                <ChevronRight />
-              </button>
+              <p>Se você compartilha o aparelho, saia ao terminar.</p>
               <button
                 className="secondary"
                 onClick={async () => {
@@ -852,6 +819,12 @@ export default function Workspace({ price }: { price?: number }) {
                       }),
                     });
                     if (!r.ok) throw Error();
+                    document.querySelector("main")?.setAttribute("hidden", "");
+                    navigator.serviceWorker?.controller?.postMessage({
+                      clear: true,
+                    });
+                    if (typeof BroadcastChannel !== "undefined")
+                      new BroadcastChannel("cc-session").postMessage("logout");
                     location.replace("/entrar");
                   } catch {
                     dialog.current?.close();
@@ -897,6 +870,7 @@ export default function Workspace({ price }: { price?: number }) {
                 <div className="pair" key={s.bill.unit + s.bill.month}>
                   <button className="history" onClick={() => reset(s)}>
                     {titleMonth(s.bill.month)}
+                    <small>{s.bill.distributor}</small>
                     <b>{money(s.bill.total)}</b>
                   </button>
                   <button

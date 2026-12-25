@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 
-// Direct Supabase invites and dashboard recovery links use the hash instead of PKCE.
+// Direct Supabase recovery links use the hash instead of PKCE.
 // Consume it once, before leaving the page. Never forward it in a URL or store it.
 export default function OwnerLink() {
   useEffect(() => {
@@ -17,7 +17,7 @@ export default function OwnerLink() {
       const fail = () => location.replace("/entrar?erro=1");
       const type = data.get("type");
       if (
-        (type !== "invite" && type !== "recovery") ||
+        type !== "recovery" ||
         !data.get("access_token") ||
         !data.get("refresh_token")
       ) {

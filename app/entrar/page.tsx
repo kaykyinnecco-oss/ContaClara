@@ -1,6 +1,6 @@
 import { Brand } from "@/components/common";
 import Login from "./login";
-import { backend } from "@/lib/backend";
+import { account } from "@/lib/backend";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { siteOrigin } from "@/lib/auth-origin";
@@ -14,10 +14,9 @@ export default async function Page({
   const origin = siteOrigin(host);
   if (host !== new URL(origin).host)
     redirect(origin + "/entrar" + (q.recuperar === "1" ? "?recuperar=1" : ""));
-  const db = await backend(undefined, true);
-  const user = (await db.auth.getUser()).data.user;
-  if (!q.nova && user && !q.erro && !q.recuperar) redirect("/app");
-  const change = q.nova === "1" && !!user?.email_confirmed_at;
+  const user = await account(true);
+  if (!q.nova && user?.paid && !q.erro && !q.recuperar) redirect("/app");
+  const change = q.nova === "1" && !!user?.paid;
   const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
@@ -27,6 +26,7 @@ export default async function Page({
           change ? "change" : q.recuperar === "1" || error ? "reset" : "login"
         }
         error={error}
+        restricted={!!q.restrito || (!!user && !user.paid)}
       />
     </main>
   );

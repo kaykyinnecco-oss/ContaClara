@@ -12,12 +12,13 @@ self.addEventListener("fetch", (e) => {
             credentials: "include",
             cache: "no-store",
           });
-          if (!auth.ok || !(await auth.json()).paid) return go("/app");
+          const account = auth.ok ? await auth.json() : null;
+          if (!account?.paid || !account.id) return go("/entrar");
           const file = (await e.request.formData()).get("fatura");
           if (!(file instanceof File) || file.size > 8388608)
             return go("/app?falha=1");
           const key = crypto.randomUUID();
-          waiting.set(key, file);
+          waiting.set(key, { file, id: account.id });
           setTimeout(() => waiting.delete(key), 60000);
           return go("/app?receber=" + key);
         } catch {
@@ -43,9 +44,30 @@ self.addEventListener("fetch", (e) => {
   }
 });
 self.addEventListener("message", (e) => {
-  if (e.origin !== location.origin || !e.ports[0]) return;
+  if (e.origin !== location.origin) return;
+  if (e.data?.clear) {
+    waiting.clear();
+    return;
+  }
+  if (!e.ports[0] || !e.source || new URL(e.source.url).pathname !== "/app")
+    return;
   const key = e.data?.key,
     file = waiting.get(key);
   waiting.delete(key);
-  e.ports[0].postMessage(file);
+  e.waitUntil(
+    (async () => {
+      try {
+        const r = await fetch("/api/data", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const account = r.ok ? await r.json() : null;
+        e.ports[0].postMessage(
+          file && account?.paid && file.id === account.id ? file.file : null,
+        );
+      } catch {
+        e.ports[0].postMessage(null);
+      }
+    })(),
+  );
 });
