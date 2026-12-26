@@ -62,7 +62,7 @@ async function checkRing(page, context) {
 }
 const origin = process.env.TEST_URL || "http://localhost:3190";
 mkdirSync("tmp/screens", { recursive: true });
-const widths = [320, 360, 390, 430, 768, 1024, 1366, 1440, 1920];
+const widths = [320, 360, 390, 430, 768, 1024, 1280, 1366, 1440, 1920];
 const engines = [[chromium, { channel: process.env.CHANNEL || "chrome" }]];
 if (existsSync(webkit.executablePath())) engines.push([webkit, {}]);
 for (const [engine, opts] of engines) {
@@ -161,7 +161,7 @@ for (const [engine, opts] of engines) {
           ".story",
           /Imagine duas contas com o mesmo consumo de 300 kWh da rede/,
         );
-        await check(".offer h2", /Acompanhe sua economia mês a mês/);
+        await check(".offer h2", /Sua conta de luz explicada todo mês/i);
         assert.equal(await page.locator(".bars > div").count(), 2);
         assert.equal(await page.locator(".chart tbody tr").count(), 3);
         assert.equal(await page.locator("footer a").count(), 5);

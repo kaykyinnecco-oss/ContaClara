@@ -7,7 +7,8 @@ import {
   LogIn,
   SunMedium,
   ArrowUpRight,
-  Check,
+  Coins,
+  ChartNoAxesCombined,
   CalendarDays,
   CalendarCheck,
   ShieldCheck,
@@ -20,45 +21,105 @@ import { planPrices } from "@/lib/backend";
 import { Gallery, Motion } from "./gallery";
 import "./home.css";
 export const dynamic = "force-dynamic";
+function SolarLandscape() {
+  return (
+    <div className="solarLandscape" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="-108 -53 184 111"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <circle r="51" fill="#124480" />
+        <circle r="39" fill="#195193" />
+        <circle r="28" fill="#215fa7" />
+        <circle r="19" fill="#ffd849" />
+        <path
+          d="M-23 0h-3M-20-11.5l-2.5-1.5M-11.5-20l-1.5-2.5M0-23v-3M11.5-20l1.5-2.5M20-11.5l2.5-1.5M23 0h3"
+          stroke="#ffcf36"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        <path
+          d="M-89 50L-40 10-26 16 1 2 27 11 57-7 83-13 94 55H-89Z"
+          fill="#2363a7"
+        />
+        <path
+          d="M-108 58L-54 34-17 24 3 14 20 17 56 7 84 9 87 58Z"
+          fill="#0e315f"
+        />
+        <path d="M-53 58L-7 19 98 29 89 58Z" fill="#478bdf" />
+        <path
+          d="M-7 19L-53 58M14 21L-27 58M35 23L-1 58M56 25L25 58M77 27L51 58M-27 36L84 44"
+          stroke="#90bafa"
+          strokeWidth="1.2"
+        />
+        <path d="M-7 19L86 28" stroke="#ffcf36" strokeWidth="1.8" />
+      </svg>
+    </div>
+  );
+}
+
 async function PlanComparison() {
   const prices = await planPrices().catch(() => null);
   if (!prices) return null;
   const { monthly, annual } = prices;
   return (
     <div className="cycles">
-      <article data-cycle={monthly.id}>
-        <h3>
-          <CalendarDays aria-hidden="true" />
-          Plano mensal
-        </h3>
-        <p className="rate">
-          <strong>{money(monthly.cycleCents)}</strong> por&nbsp;mês
-        </p>
-        <p className="billing">Cobrança mensal.</p>
-        <p className="terms">Cancele quando quiser.</p>
-      </article>
       <article data-cycle={annual.id}>
-        <span className="bestValue">Melhor custo-benefício</span>
-        <h3>
-          <CalendarCheck aria-hidden="true" />
-          Plano anual
-        </h3>
-        <p className="rate">
-          <span>Equivale a</span>
-          <strong>{money(annual.equivalentMonthlyCents)}</strong> por&nbsp;mês
+        <div className="cycleTitle">
+          <h3>
+            <CalendarCheck aria-hidden="true" />
+            Plano anual
+          </h3>
+          <span className="bestValue">
+            Economize {money(annual.savingsCents).replace(/,00$/, "")} por ano
+          </span>
+        </div>
+        <div className="rate">
+          <p>
+            Equivale a
+            <span className="amountLine">
+              <strong>{money(annual.equivalentMonthlyCents)}</strong>{" "}
+              por&nbsp;mês
+            </span>
+          </p>
+          <SolarLandscape />
+        </div>
+        <p className="cycleTotal">
+          Uma cobrança de <strong>{money(annual.cycleCents)}</strong> por ano.
         </p>
-        <p className="annualTotal">
-          <strong>{money(annual.cycleCents)}</strong> em uma única cobrança por
-          ano.
-        </p>
-        <p className="terms">
-          Economize <strong>{money(annual.savingsCents)}</strong> por ano em
-          relação ao plano mensal.
+      </article>
+      <article data-cycle={monthly.id}>
+        <div className="cycleTitle">
+          <h3>
+            <CalendarDays aria-hidden="true" />
+            Plano mensal
+          </h3>
+        </div>
+        <div className="rate">
+          <p>
+            Cancele quando quiser
+            <span className="amountLine">
+              <strong>{money(monthly.cycleCents)}</strong> por&nbsp;mês
+            </span>
+          </p>
+        </div>
+        <p className="cycleTotal">
+          Em 12 meses, você paga{" "}
+          <strong>{money(monthly.cycleCents * 12)}</strong>.
         </p>
       </article>
     </div>
   );
 }
+
+const benefits = [
+  [FileText, "Leitura da fatura", "em PDF ou manual"],
+  [Volume2, "Explicação", "em texto e áudio"],
+  [ChartNoAxesCombined, "Histórico e comparação", "entre os meses"],
+  [Coins, "Economia estimada", "e relatório em PDF"],
+] as const;
 
 export default function Home() {
   return (
@@ -263,44 +324,40 @@ export default function Home() {
           </dl>
         </div>
       </section>
-      <section className="wrap section offer" id="plano">
-        <div>
-          <div className="signature">
-            <SunMedium />
-            Assinatura
-          </div>
-          <h2>Acompanhe sua economia mês a mês.</h2>
-          <p>
-            Descubra quanto suas placas economizaram, entenda cada cobrança e
-            acompanhe a evolução das suas contas em um só lugar.
-          </p>
+      <section
+        className="wrap section offer"
+        id="plano"
+        aria-labelledby="offerTitle"
+      >
+        <div className="signature">
+          <SunMedium aria-hidden="true" /> Assinatura Conta Clara
         </div>
+        <h2 id="offerTitle">
+          Sua conta de luz <span>explicada todo mês</span>
+        </h2>
         <Suspense fallback={<div className="cycles" aria-hidden="true" />}>
           <PlanComparison />
         </Suspense>
+        <div className="planAccess">
+          <Link className="btn" href="/entrar">
+            Entrar no Conta Clara <LogIn aria-hidden="true" />
+          </Link>
+          <small>
+            <ShieldCheck aria-hidden="true" /> Acesso com e-mail e senha
+          </small>
+        </div>
         <div className="included">
           <h3>Os dois planos incluem os mesmos recursos</h3>
           <ul>
-            {[
-              "Leitura de faturas e preenchimento manual",
-              "Explicação das cobranças em texto e áudio",
-              "Histórico e comparação entre meses",
-              "Estimativa de economia e relatório em PDF",
-            ].map((item) => (
-              <li key={item}>
-                <Check />
-                {item}
+            {benefits.map(([Icon, title, detail]) => (
+              <li key={title}>
+                <Icon aria-hidden="true" />
+                <span>
+                  <strong>{title}</strong> {detail}
+                </span>
               </li>
             ))}
           </ul>
-        </div>
-        <div className="planAccess">
-          <Link className="btn" href="/entrar">
-            Entrar no Conta Clara <LogIn />
-          </Link>
-          <small>
-            <ShieldCheck /> Acesso com e-mail e senha
-          </small>
         </div>
       </section>
       <section id="duvidas" className="wrap section faq">
