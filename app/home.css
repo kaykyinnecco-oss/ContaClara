@@ -427,7 +427,7 @@ html:has(.gallery dialog[open]) {
   font-size: 1rem;
   margin: 6px 0;
 }
-.offer .signature {
+.home #plano .signature {
   color: var(--blue);
 }
 .steps {
@@ -597,54 +597,238 @@ footer {
 .savings div:last-child dd {
   font-size: 1.34rem;
 }
-.offer > div:first-child p {
+.home #plano > div:first-child p {
   margin-top: 20px;
   font-size: 1.16rem;
   color: var(--muted);
   max-width: 430px;
 }
-.offer .plan {
-  border-top: 5px solid #ffca2e;
-  background: linear-gradient(145deg, #fff, #fafdff);
-  box-shadow: 0 25px 56px -20px #0b316739;
+.home #plano {
+  container: offer / inline-size;
+  display: grid;
+  gap: 1.6rem clamp(2rem, 4vw, 4rem);
+  font-size: 1rem;
 }
-.offer .plan h3,
-.offer .plan small {
+.home #plano > * {
+  min-width: 0;
+}
+.home #plano .cycles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 2rem 1.25rem;
+  align-self: center;
+}
+.home #plano .cycles[aria-hidden] {
+  min-height: 21rem;
+}
+.home #plano article {
+  position: relative;
+  min-width: 0;
+  padding: 1.85rem clamp(1rem, 1.9vw, 1.75rem) 1.5rem;
+  background: white;
+  border: 1px solid #bed3ef;
+  border-radius: 1.4rem;
+  box-shadow: 0 16px 38px -22px #10366540;
+  container-type: inline-size;
+}
+.home #plano [data-cycle="solar-annual"] {
+  background: linear-gradient(150deg, #fff2bd, #fffbec 85%);
+  border-color: #dca629;
+  box-shadow: 0 16px 38px -22px #96641547;
+}
+.home #plano .bestValue {
+  display: block;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: -2.85rem 0 0.8rem;
+  border-radius: 1.1rem;
+  padding: 0.35rem 0.8rem;
+  font-weight: 800;
+  font-size: 0.94rem;
+  line-height: 1.35;
+  background: var(--solar);
+  text-align: center;
+}
+.home #plano article h3,
+.home #plano li,
+.home #plano small {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.6rem;
 }
-.offer .plan h3 {
-  font-size: 1.22rem;
+.home #plano article h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.025em;
 }
-.offer .plan small {
-  justify-content: center;
+.home #plano svg {
+  flex-shrink: 0;
 }
-.offer .plan h3 svg {
-  color: #ad6500;
+.home #plano [data-cycle="solar-monthly"] h3,
+.home #plano li svg {
+  color: var(--blue);
 }
-.offer .plan li {
-  font-size: 1.025rem;
+.home #plano .rate {
+  margin: 1.2rem 0 0.6rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.home #plano .rate span {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+.home #plano .rate strong {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 2.125rem;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  font-weight: 850;
+}
+.home #plano article strong {
+  font-variant-numeric: tabular-nums;
+}
+.home #plano .annualTotal {
+  font-weight: 700;
+  line-height: 1.4;
+}
+.home #plano .annualTotal strong {
+  font-size: 1.25rem;
+  font-weight: 850;
+}
+.home #plano .terms {
+  margin-top: 1rem;
+  border-top: 1px solid #18345429;
+  padding-top: 0.9rem;
+}
+.home #plano .included h3 {
+  font-size: 1.1rem;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+.home #plano ul {
+  list-style: none;
+  padding: 0;
+  margin-top: 0.85rem;
+  display: grid;
+  gap: 0.65rem;
+}
+.home #plano li {
   align-items: flex-start;
 }
-.offer .plan li svg {
-  margin-top: 0.08em;
+.home #plano li svg {
+  width: 1.2em;
+  height: 1.2em;
+  stroke-width: 2.6;
+  margin-top: 0.14em;
 }
-.offer .plan .btn:hover {
-  transform: translateY(-2px);
+.home #plano .planAccess {
+  display: grid;
+  justify-items: center;
+  align-self: start;
+  gap: 0.75rem;
 }
-.home .plan .monthly {
-  font-size: clamp(2.2rem, 4vw, 3.35rem);
-  font-weight: 850;
-  letter-spacing: -0.055em;
-  line-height: 1.1;
-  min-height: 1.1em;
+.home #plano .btn {
+  width: min(100%, 25rem);
+  font-size: 1.0625rem;
+  transition: transform 0.4s ease-out;
 }
-.home .plan .monthly span {
-  font-size: 1.12rem;
-  font-weight: 500;
-  letter-spacing: normal;
-  color: var(--muted);
+.home #plano small {
+  font-size: 1rem;
+  text-align: center;
+}
+.home #plano small svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home #plano .btn:hover {
+    transform: translateY(-2px);
+  }
+}
+@media (min-width: 74rem) {
+  .home #plano {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.56fr);
+  }
+}
+@container offer (max-width: 65rem) {
+  .home #plano > * {
+    grid-column: 1 / -1;
+  }
+}
+@container offer (width > 65rem) {
+  .home #plano .cycles {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .home #plano .included {
+    grid-row: 2/4;
+    grid-column: 1;
+  }
+  .home #plano .planAccess {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+@container offer (min-width: 38rem) {
+  .home #plano [data-cycle="solar-monthly"] .rate {
+    padding-top: 1.45rem;
+  }
+  .home #plano .billing,
+  .home #plano .annualTotal {
+    min-height: 3.2rem;
+  }
+}
+.home #plano .billing {
+  font-weight: 700;
+}
+.home #plano .terms strong {
+  display: inline-block;
+  max-width: 100%;
+}
+@media (max-width: 73.99rem) {
+  .home #plano {
+    max-width: 48rem;
+  }
+  .home #plano > div:first-child p {
+    max-width: none;
+  }
+  .home #plano .signature {
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 42rem) {
+  .home #plano {
+    max-width: 30rem;
+  }
+  .home #plano .cycles {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .home #plano article {
+    padding: 1.125rem min(1.125rem, 5vw);
+  }
+  .home #plano .bestValue {
+    margin-top: -2.125rem;
+  }
+  .home #plano .rate {
+    margin: 0.75rem 0 0.35rem;
+  }
+  .home #plano .rate strong {
+    font-size: 1.95rem;
+  }
+  .home #plano .terms {
+    margin-top: 0.75rem;
+    padding-top: 0.7rem;
+  }
+  .home #plano .btn {
+    padding-inline: min(1rem, 4vw);
+  }
+}
+@container (max-width:14rem) {
+  .home #plano .rate strong {
+    font-size: 1.75rem;
+  }
 }
 .faq {
   display: grid;
@@ -702,7 +886,7 @@ footer {
   .ring {
     margin-inline: auto;
   }
-  .offer > div:first-child p {
+  .home #plano > div:first-child p {
     font-size: 1.06rem;
     margin-top: 14px;
   }
@@ -999,13 +1183,12 @@ footer nav {
 }
 .home .chart,
 .home .steps article,
-.home .plan,
 .home .savings > div {
   min-width: 0;
 }
 .home .story p,
 .home .steps p,
-.home .offer p,
+.home #plano p,
 .home .faq p {
   text-wrap: pretty;
 }
@@ -1025,23 +1208,6 @@ footer nav {
 .home .story p b {
   white-space: nowrap;
 }
-.home .plan .monthly {
-  font-variant-numeric: tabular-nums;
-}
-.home .offer .plan li svg {
-  width: 1.18em;
-  height: 1.18em;
-  stroke-width: 2.4;
-}
-.home .offer .plan li {
-  gap: 0.75rem;
-}
-.home .offer .plan h3 svg {
-  color: #9e5600;
-}
-.home .offer .plan small {
-  text-align: center;
-}
 .gallery .galleryHint {
   color: #334e73;
   line-height: 1.45;
@@ -1050,7 +1216,7 @@ footer nav {
   .stage {
     padding-bottom: 74px;
   }
-  .offer > div:first-child p {
+  .home #plano > div:first-child p {
     line-height: 1.55;
     max-width: 31em;
   }
@@ -1077,9 +1243,6 @@ footer nav {
   .story .chart summary,
   .home .savings summary {
     padding: 8px 0;
-  }
-  .home .offer .plan {
-    gap: 14px;
   }
   .home .steps article {
     padding-top: 20px;

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { webkit } from "playwright";
+import { catalogPrice, checkPlans, checkLayout, widths } from "./plans.mjs";
 import { solarPDF } from "./reading.mjs";
 import catalog from "../tests/data/aneel.json" with { type: "json" };
 
@@ -12,7 +13,7 @@ let saved;
 export function fixture(req, url, respond) {
   switch (url.pathname) {
     case "/rest/v1/plans":
-      respond({ monthly_cents: 990 });
+      respond(catalogPrice);
       break;
     case "/rest/v1/energy_catalog":
       respond(url.searchParams.has("cnpj") ? agency : [agency]);
@@ -117,8 +118,7 @@ export async function check(chrome, base, email) {
       const nav = await ctx.newPage();
       ctx.setDefaultTimeout(12000);
       await nav.goto(base + "/");
-      const price = nav.locator(".home .plan p.monthly");
-      await price.waitFor();
+      await checkPlans(nav);
       const css = await nav.evaluate(async () => {
         await document.fonts.ready;
         return [...document.styleSheets].find((sheet) =>
@@ -128,25 +128,19 @@ export async function check(chrome, base, email) {
         )?.href;
       });
       assert.ok(css);
-      for (const width of [390, 1366]) {
+      for (const width of widths) {
         await nav.setViewportSize({ width, height: 850 });
-        const style = await price.evaluate((el) => {
-          const s = getComputedStyle(el);
-          return [el.innerText, s.fontSize, s.fontWeight, s.letterSpacing];
-        });
-        console.log(engine, width, "plano", style);
-        assert.match(style[0], /9,90/);
-        assert.equal(style[2], "850");
-        assert.ok(
-          Math.abs(parseFloat(style[1]) - (width === 390 ? 35.2 : 53.6)) < 0.01,
-        );
-        assert.ok(
-          Math.abs(parseFloat(style[3]) + 0.055 * parseFloat(style[1])) < 0.01,
-        );
-        await price.screenshot({
-          path: dir + "/" + engine + "-price-" + width + ".png",
-        });
+        for (const scale of [100, 200]) {
+          await nav.evaluate(
+            (n) => (document.documentElement.style.fontSize = n + "%"),
+            scale,
+          );
+          await checkLayout(nav, engine, width, scale, "tmp/plans-local");
+        }
       }
+      await nav.evaluate(
+        () => (document.documentElement.style.fontSize = "100%"),
+      );
       await nav.setViewportSize({ width: 390, height: 844 });
       await nav.locator(".signin").click();
       await nav.locator("[name=email]").fill(email);
@@ -205,7 +199,7 @@ export async function check(chrome, base, email) {
               css,
             ),
           );
-        for (const width of [390, 320, 360, 430, 1366, 1920]) {
+        for (const width of widths) {
           await page.setViewportSize({ width, height: 900 });
           for (const zoom of [100, 200]) {
             await page.evaluate(

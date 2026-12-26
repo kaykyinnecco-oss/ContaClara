@@ -8,7 +8,7 @@ Consulte a [auditoria de produção e o plano de reversão](docs/auditoria-produ
 
 1. Use Node 24. A versão de referência do pnpm está em package.json. Execute `pnpm install --frozen-lockfile`. O postinstall copia o worker do PDF.js para a pasta pública.
 2. Copie `.env.example` para `.env.local`. Configure SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY usando os dados do projeto. Nenhuma chave administrativa é necessária.
-3. Em um banco novo, aplique os arquivos de supabase/migrations em ordem. Depois das migrações, importe os dados conforme [Tarifas e cobertura](docs/tarifas.md). O preço mensal é definido apenas em plans.monthly_cents para o plano solar.
+3. Em um banco novo, aplique os arquivos de supabase/migrations em ordem. Depois das migrações, importe os dados conforme [Tarifas e cobertura](docs/tarifas.md). Os dois preços vêm do [catálogo de planos](#catálogo-de-planos).
 4. Execute `pnpm dev`. Para produção use `pnpm build` e `pnpm start` em um servidor Node com HTTPS, proxy que preserve o Host e limites para requisições. Encaminhe o diretório do projeto, public, .next e dependências. Não use exportação estática. Não armazene em cache respostas com sessão. A configuração vercel.json desativa a publicação automática da main no projeto e pode ser removida em outro host.
 
 ## Acesso do titular
@@ -39,6 +39,31 @@ Com Chrome instalado, execute `pnpm review` na raiz. A janela aberta tem uma cre
 Configure Site URL e CC_SITE_URL com a mesma origem HTTPS. Autorize apenas /entrar, /auth/callback e /auth/callback?recuperar=1 nessa origem. Use Esqueci minha senha e abra o link mais recente no mesmo navegador para completar o PKCE. Não registre os links ou tokens. Mantenha a confirmação de e-mail e o bloqueio de novos cadastros.
 
 A leitura do PDF é local. O servidor obtém a identidade pelo Supabase e verifica a autorização do titular com RLS antes de validar os campos. A sessão não autoriza por metadados. O histórico só é salvo a pedido e usa como chave titular, código derivado da instalação e mês. A aplicação não usa o cache offline para guardar dados. Tabelas financeiras não permitem alteração pelo cliente. O aviso informativo do advisor sobre payment_events sem política é intencional, pois não há acesso de clientes.
+
+## Catálogo de planos
+
+O servidor lê `monthly_cents` e `annual_cents` juntos em `public.plans`, na linha `solar`. Os identificadores de ciclo são `solar-monthly` e `solar-annual`. Apenas `cycleCents` representa o valor integral do respectivo ciclo. A equivalência mensal e a economia anual são informativas. A oferta exige dois valores positivos, desconto real e divisão exata do total anual em 12 valores inteiros de centavos. Sem dados válidos, a página mantém os benefícios e a entrada sem mostrar valores.
+
+Valide em PostgreSQL isolado com `node scripts/rls-test.mjs`. Após `pnpm build`, execute `node scripts/auth-test.mjs` e `node scripts/auth-test.mjs --typography`. O segundo teste usa uma fatura sintética. Para conferir a página publicada, defina `TEST_URL` com a origem HTTPS e execute `pnpm test:public`.
+
+### Reversão da oferta
+
+Se precisar voltar ao catálogo anterior, confira primeiro se nenhum outro sistema passou a usar a coluna anual. Restaure a aplicação do commit `41134d4` e registre o SQL abaixo em uma nova migração. A guarda aborta se os valores já mudaram ou outro plano tiver preços anuais. A operação não altera assinaturas ou permissões.
+
+```sql
+do $rollback$
+begin
+  lock table public.plans in access exclusive mode;
+  alter table public.plans drop constraint plans_annual_cycle;
+  update public.plans set monthly_cents = 990
+   where id = 'solar' and monthly_cents = 1490 and annual_cents = 11880;
+  if not found or exists (select 1 from public.plans where id <> 'solar' and annual_cents is not null) then
+    raise exception 'Revise o catálogo antes de reverter';
+  end if;
+  alter table public.plans drop column annual_cents;
+end
+$rollback$;
+```
 
 ## Assinatura e gateway
 

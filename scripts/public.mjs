@@ -1,3 +1,4 @@
+import { checkPlans, checkLayout } from "./plans.mjs";
 import { checkCopy, checkSources } from "./check-copy.mjs";
 import { chromium, webkit } from "playwright";
 import { mkdirSync, existsSync } from "node:fs";
@@ -61,7 +62,7 @@ async function checkRing(page, context) {
 }
 const origin = process.env.TEST_URL || "http://localhost:3190";
 mkdirSync("tmp/screens", { recursive: true });
-const widths = [320, 360, 390, 430, 768, 1024, 1440, 1920];
+const widths = [320, 360, 390, 430, 768, 1024, 1366, 1440, 1920];
 const engines = [[chromium, { channel: process.env.CHANNEL || "chrome" }]];
 if (existsSync(webkit.executablePath())) engines.push([webkit, {}]);
 for (const [engine, opts] of engines) {
@@ -86,6 +87,7 @@ for (const [engine, opts] of engines) {
         await page.locator("body").innerText(),
         /assinatura indisponível|vendas ainda|simulação fictícia|convite|exemplo fictício|criar conta|preço previsto|em breve|assinar por|revisão local/i,
       );
+      if (path === "/") await checkPlans(page);
       for (const width of widths) {
         const height =
           width === 1024
@@ -108,8 +110,16 @@ for (const [engine, opts] of engines) {
             overflow <= 1,
             [engine.name(), path, width, scale, overflow].join(" "),
           );
-          if (path === "/")
+          if (path === "/") {
             await checkRing(page, [engine.name(), width, scale].join(" "));
+            await checkLayout(
+              page,
+              engine.name(),
+              width,
+              scale,
+              origin.startsWith("https:") ? "tmp/plans-production" : null,
+            );
+          }
           if (scale === 100)
             await page.screenshot({
               path:
@@ -128,14 +138,10 @@ for (const [engine, opts] of engines) {
       if (path === "/") {
         const check = (selector, text) =>
           page.locator(selector).getByText(text).first().waitFor();
-        await check(".plan .monthly", /R\$\s*\d+,\d{2}/);
-        assert.equal(
-          await page.locator(".plan a").getAttribute("href"),
-          "/entrar",
-        );
+
         assert.equal(
           await page
-            .locator('a[href*="plano="],a[href*="checkout"],form,.plan button')
+            .locator('a[href*="plano="],a[href*="checkout"],form,#plano button')
             .count(),
           0,
         );
@@ -156,7 +162,6 @@ for (const [engine, opts] of engines) {
           /Imagine duas contas com o mesmo consumo de 300 kWh da rede/,
         );
         await check(".offer h2", /Acompanhe sua economia mês a mês/);
-        await check(".plan .monthly", /R\$\s*9,90/);
         assert.equal(await page.locator(".bars > div").count(), 2);
         assert.equal(await page.locator(".chart tbody tr").count(), 3);
         assert.equal(await page.locator("footer a").count(), 5);

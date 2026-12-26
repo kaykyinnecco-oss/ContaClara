@@ -4,6 +4,8 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+import { catalogPrice, checkPlans } from "./plans.mjs";
+let plans = catalogPrice;
 const base = "http://localhost:3194";
 const user = {
   email: "conta@example.invalid",
@@ -51,7 +53,7 @@ const api = createServer((req, res) => {
   )
     return respond([]);
   if (p === "/rest/v1/subscriptions") return respond([]);
-  if (p === "/rest/v1/plans") return respond({ monthly_cents: 100 });
+  if (p === "/rest/v1/plans") return respond(plans);
   return respond({});
 });
 await new Promise((r) => api.listen(0, "127.0.0.1", r));
@@ -92,7 +94,32 @@ async function testAuth() {
     enabled = true;
     return typography.check(browser, base, user.email);
   }
-  await page.goto(base + "/entrar");
+  await page.goto(base + "/?monthly_cents=1&annual_cents=12");
+  await checkPlans(page);
+  assert.ok(
+    log.some(
+      (url) =>
+        url.pathname === "/rest/v1/plans" &&
+        url.searchParams.get("select") === "monthly_cents,annual_cents" &&
+        url.searchParams.get("id") === "eq.solar",
+    ),
+  );
+  for (const invalid of [
+    { monthly_cents: 990 },
+    { monthly_cents: 0, annual_cents: 11880 },
+  ]) {
+    plans = invalid;
+    await page.goto(base + "/");
+    await page.locator("#plano .cycles").waitFor({ state: "detached" });
+    assert.doesNotMatch(await page.locator("#plano").innerText(), /R\$/);
+    assert.equal(
+      await page.locator("#plano a").getAttribute("href"),
+      "/entrar",
+    );
+  }
+  plans = catalogPrice;
+  await page.locator("#plano a").click();
+  await page.waitForURL("**/entrar");
   const fixtureToken = [
     { alg: "HS256", typ: "JWT" },
     { sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 },

@@ -1,19 +1,20 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
+import { solarPrices } from "./pricing";
 import { accessAllowed } from "./access";
 import { salesEnabled } from "./payments";
 const url = () => process.env.SUPABASE_URL!;
 const key = () => process.env.SUPABASE_PUBLISHABLE_KEY!;
-export async function price() {
+export async function planPrices() {
   const { data } = await createClient(url(), key(), {
     auth: { persistSession: false },
   })
     .from("plans")
-    .select("monthly_cents")
+    .select("monthly_cents,annual_cents")
     .eq("id", "solar")
     .single();
-  return data?.monthly_cents as number | undefined;
+  return solarPrices(data);
 }
 export async function backend(remember?: boolean, readOnly = false) {
   const jar = await cookies();

@@ -14,7 +14,7 @@ export function Motion() {
           const media = gsap.matchMedia();
           media.add("(prefers-reduced-motion: no-preference)", () => {
             for (const target of document.querySelectorAll(
-              ".home .gallery, .home .steps, .home .chart, .home .savings, .home .offer .plan, .home .faq",
+              ".home .gallery, .home .steps, .home .chart, .home .savings, .home #plano, .home .faq",
             )) {
               if (target.getBoundingClientRect().top < innerHeight) continue;
               const reveal = gsap.timeline({

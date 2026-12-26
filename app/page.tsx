@@ -8,23 +8,56 @@ import {
   SunMedium,
   ArrowUpRight,
   Check,
+  CalendarDays,
+  CalendarCheck,
   ShieldCheck,
   ChartNoAxesColumn,
   FileText,
   Volume2,
 } from "lucide-react";
 import { Brand } from "@/components/common";
-import { price } from "@/lib/backend";
+import { planPrices } from "@/lib/backend";
 import { Gallery, Motion } from "./gallery";
 import "./home.css";
 export const dynamic = "force-dynamic";
-async function MonthlyPrice() {
-  const cents = await price().catch(() => undefined);
-  return cents && cents > 0 ? (
-    <p className="monthly">
-      {money(cents)} <span>/ mês</span>
-    </p>
-  ) : null;
+async function PlanComparison() {
+  const prices = await planPrices().catch(() => null);
+  if (!prices) return null;
+  const { monthly, annual } = prices;
+  return (
+    <div className="cycles">
+      <article data-cycle={monthly.id}>
+        <h3>
+          <CalendarDays aria-hidden="true" />
+          Plano mensal
+        </h3>
+        <p className="rate">
+          <strong>{money(monthly.cycleCents)}</strong> por&nbsp;mês
+        </p>
+        <p className="billing">Cobrança mensal.</p>
+        <p className="terms">Cancele quando quiser.</p>
+      </article>
+      <article data-cycle={annual.id}>
+        <span className="bestValue">Melhor custo-benefício</span>
+        <h3>
+          <CalendarCheck aria-hidden="true" />
+          Plano anual
+        </h3>
+        <p className="rate">
+          <span>Equivale a</span>
+          <strong>{money(annual.equivalentMonthlyCents)}</strong> por&nbsp;mês
+        </p>
+        <p className="annualTotal">
+          <strong>{money(annual.cycleCents)}</strong> em uma única cobrança por
+          ano.
+        </p>
+        <p className="terms">
+          Economize <strong>{money(annual.savingsCents)}</strong> por ano em
+          relação ao plano mensal.
+        </p>
+      </article>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -230,7 +263,7 @@ export default function Home() {
           </dl>
         </div>
       </section>
-      <section className="wrap section split offer" id="plano">
+      <section className="wrap section offer" id="plano">
         <div>
           <div className="signature">
             <SunMedium />
@@ -242,14 +275,11 @@ export default function Home() {
             acompanhe a evolução das suas contas em um só lugar.
           </p>
         </div>
-        <div className="plan stack">
-          <h3>
-            <SunMedium />
-            Plano mensal
-          </h3>
-          <Suspense fallback={<div className="monthly" aria-hidden="true" />}>
-            <MonthlyPrice />
-          </Suspense>
+        <Suspense fallback={<div className="cycles" aria-hidden="true" />}>
+          <PlanComparison />
+        </Suspense>
+        <div className="included">
+          <h3>Os dois planos incluem os mesmos recursos</h3>
           <ul>
             {[
               "Leitura de faturas e preenchimento manual",
@@ -263,6 +293,8 @@ export default function Home() {
               </li>
             ))}
           </ul>
+        </div>
+        <div className="planAccess">
           <Link className="btn" href="/entrar">
             Entrar no Conta Clara <LogIn />
           </Link>

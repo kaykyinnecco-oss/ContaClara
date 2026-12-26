@@ -20,6 +20,30 @@ insert into auth.sessions values ('${sa}','${owner}'), ('${sb}','${other}');`);
     .filter((f) => f.endsWith(".sql"))
     .sort())
     await db.exec(readFileSync(root + file, "utf8"));
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec("set role " + role);
+    assert.deepEqual(
+      (
+        await db.query(
+          "select monthly_cents, annual_cents from public.plans where id='solar'",
+        )
+      ).rows,
+      [{ monthly_cents: 1490, annual_cents: 11880 }],
+    );
+    await assert.rejects(
+      db.query("update public.plans set annual_cents=12000"),
+      (e) => e.code === "42501",
+    );
+    await db.exec("reset role");
+  }
+  for (const invalid of ["0", "null", "11881", "17880"]) {
+    await assert.rejects(
+      db.query(
+        "update public.plans set annual_cents=" + invalid + " where id='solar'",
+      ),
+      (e) => e.code === "23514",
+    );
+  }
   const login = (sub, session_id) =>
     db.exec(
       `reset role;set role authenticated;set request.jwt.claims='${JSON.stringify({ sub, session_id })}'`,
