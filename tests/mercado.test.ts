@@ -66,6 +66,25 @@ test("Recorrência integral sem teste e rejeição de preço ou titular divergen
     date_last_updated: "",
     live_mode: true,
   };
+  for (const [status, result] of Object.entries({
+    approved: "paid",
+    rejected: "rejected",
+    pending: "pending",
+    in_mediation: "reversed",
+    charged_back: "reversed",
+    refunded: "reversed",
+  })) {
+    assert.equal(
+      receipt(o, a, invoice, {
+        ...p,
+        status,
+        date_approved: new Date().toISOString(),
+        status_detail:
+          status === "rejected" ? "cc_rejected_card_expired" : "accredited",
+      }).result,
+      result,
+    );
+  }
   assert.equal(receipt(o, a, invoice, p).result, "pending");
   assert.throws(() =>
     receipt(o, a, invoice, { ...p, transaction_amount: 990 }),

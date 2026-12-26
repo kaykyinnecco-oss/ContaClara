@@ -73,12 +73,26 @@ export async function checkPlans(page) {
         'button,form,input,select,[role="button"],article a,article[tabindex]',
       )
       .count(),
-    0,
+    process.env.EXPECT_SALES === "true" ? 2 : 0,
   );
-  assert.equal(await offer.locator("a").count(), 1);
+  assert.equal(
+    await offer.locator("a").count(),
+    process.env.EXPECT_SALES === "true" ? 3 : 1,
+  );
+  if (process.env.EXPECT_SALES === "true")
+    for (const [el, label, id] of [
+      [annual, "anual", "annual"],
+      [monthly, "mensal", "monthly"],
+    ])
+      assert.equal(
+        await el
+          .getByRole("link", { name: "Assinar plano " + label })
+          .getAttribute("href"),
+        "/entrar?plano=solar-" + id,
+      );
   assert.equal(
     await offer
-      .getByRole("link", { name: "Entrar no Conta Clara", exact: true })
+      .getByRole("link", { name: "Já sou assinante. Entrar", exact: true })
       .getAttribute("href"),
     "/entrar",
   );
@@ -156,7 +170,7 @@ export async function checkLayout(page, engine, width, scale, dir) {
         )
           errors.push("total " + id);
       }
-      const gap = rect("a").top - b.bottom;
+      const gap = rect(".planAccess a").top - b.bottom;
       if (gap < 17.9 || gap > 24.1) errors.push("distância do botão " + gap);
       if (rect(".included").top < rect(".planAccess").bottom)
         errors.push("benefícios");
@@ -171,7 +185,7 @@ export async function checkLayout(page, engine, width, scale, dir) {
         columns !== (width >= 1024 ? 4 : width >= 768 ? 2 : 1)
       )
         errors.push("colunas de benefícios");
-      if (rect("a").height < 44) errors.push("botão");
+      if (rect(".planAccess a").height < 44) errors.push("botão");
       for (const item of [el, ...el.querySelectorAll("*")]) {
         if (item.clientWidth && item.scrollWidth > item.clientWidth + 1)
           errors.push(item.className || item.nodeName);

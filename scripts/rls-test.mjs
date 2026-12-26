@@ -66,6 +66,8 @@ insert into auth.sessions values ('${sa}','${owner}'), ('${sb}','${other}');`);
   const order = await command("reserve", choice);
   assert.ok(order.fresh);
   assert.equal((await command("reserve", choice)).fresh, false);
+  assert.deepEqual(await command("batch", {}), [order.ref]);
+  assert.deepEqual(await command("batch", {}), []);
   const event = {
     ref: order.ref,
     provider_id: "fixture",
@@ -90,6 +92,71 @@ insert into auth.sessions values ('${sa}','${owner}'), ('${sb}','${other}');`);
     receipts: [{ ...item, result: "reversed" }],
   });
   assert.equal((await command("sync", paid)).paid_until, null);
+  await command("sync", { ...event, state: "cancelled" });
+  for (const annual of [false, true]) {
+    const o = await command(
+      "reserve",
+      annual ? choice : { ...choice, cycle: "solar-monthly", cents: 1490 },
+    );
+    assert.ok(o.fresh);
+    const months = annual ? 12 : 1;
+    await db.exec("reset role");
+    await db.query(
+      "update cc_private.mp_orders set created=now()-make_interval(months=>$1)-interval '2 days' where ref=$2",
+      [months, o.ref],
+    );
+    const first = (
+      await db.query(
+        "select now()-make_interval(months=>$1)-interval '1 day' as d",
+        [months],
+      )
+    ).rows[0].d;
+    await db.exec("set role anon");
+    const base = { ...event, ref: o.ref, provider_id: randomUUID() };
+    const charge = async (due, result = "paid") =>
+      command("sync", {
+        ...base,
+        receipts: [
+          {
+            ...item,
+            payment: randomUUID(),
+            invoice: randomUUID(),
+            due,
+            result,
+          },
+        ],
+      });
+    assert.ok(Date.parse((await charge(first)).paid_until) < Date.now());
+    assert.ok(
+      Date.parse((await charge(item.due, "rejected")).paid_until) < Date.now(),
+    );
+    const renewed = await charge(item.due);
+    assert.ok(
+      Date.parse(renewed.paid_until) >
+        Date.now() + (annual ? 360 : 26) * 86400000,
+    );
+    assert.equal(
+      (await command("sync", { ...base, state: "cancelled" })).paid_until,
+      renewed.paid_until,
+    );
+    assert.equal(
+      (await command("sync", { ...base, modified: first })).state,
+      "cancelled",
+    );
+    await assert.rejects(command("reserve", choice));
+    await db.exec(
+      `reset role;set role authenticated;set request.jwt.claims='${JSON.stringify({ sub: other, session_id: sb })}'`,
+    );
+    assert.equal(
+      (await db.query("select user_id,status,ends_at from subscriptions")).rows
+        .length,
+      1,
+    );
+    await db.exec(
+      "reset role;update cc_private.mp_receipts set result='reversed';set role anon",
+    );
+    await command("sync", { ...base, state: "cancelled" });
+  }
   await db.exec("reset role");
   const login = (sub, session_id) =>
     db.exec(

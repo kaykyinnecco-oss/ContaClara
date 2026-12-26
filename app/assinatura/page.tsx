@@ -19,12 +19,12 @@ export default async function Subscription({
 }: {
   searchParams: Promise<{ plano?: string; retorno?: string }>;
 }) {
-  if (!salesEnabled) redirect("/entrar");
   const query = await searchParams;
   const choice = cycleId(query.plano);
   const customer = await account(true);
   if (!customer) redirect("/entrar" + (choice ? "?plano=" + choice : ""));
   if (customer.owner || customer.local) redirect("/app");
+  if (customer.paid && choice) redirect("/app");
   const [prices, order] = await Promise.all([
     planPrices().catch(() => null),
     current(customer.id).catch(() => undefined),
@@ -40,6 +40,7 @@ export default async function Subscription({
   const annual = selected === "solar-annual";
   const returned = query.retorno === "1";
   const confirming =
+    salesEnabled &&
     !customer.paid &&
     !!plan &&
     order !== undefined &&
@@ -92,7 +93,7 @@ export default async function Subscription({
           <>
             <h1>
               {customer.paid
-                ? "Seu plano"
+                ? "Minha assinatura"
                 : rejected
                   ? "Regularize seu pagamento"
                   : order.state === "cancelled"
@@ -191,9 +192,9 @@ export default async function Subscription({
                 order.payment !== "reversed"
               }
               cancelRef={open ? order.ref : undefined}
-              resume={order.state === "pending"}
+              resume={salesEnabled && order.state === "pending"}
             />
-            {!open && !customer.paid && (
+            {salesEnabled && !open && !customer.paid && (
               <Link className="btn" href="/#plano">
                 Escolher um plano
               </Link>
@@ -201,11 +202,17 @@ export default async function Subscription({
           </>
         ) : (
           <>
-            <h1>Escolha seu plano</h1>
-            <p>O mensal e o anual incluem os mesmos recursos.</p>
-            <Link href="/#plano" className="btn">
-              Comparar planos
-            </Link>
+            {salesEnabled ? (
+              <>
+                <h1>Escolha seu plano</h1>
+                <p>O mensal e o anual incluem os mesmos recursos.</p>
+                <Link href="/#plano" className="btn">
+                  Comparar planos
+                </Link>
+              </>
+            ) : (
+              <h1>Sem assinatura ativa</h1>
+            )}
           </>
         )}
         <Actions signout />

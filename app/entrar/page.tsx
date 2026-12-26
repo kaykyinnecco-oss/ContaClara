@@ -18,16 +18,22 @@ export default async function Page({
   const user = await account(true);
   if (!q.nova && user?.paid && !q.erro && !q.recuperar) redirect("/app");
   const cycle = salesEnabled ? cycleId(q.plano) : undefined;
-  if (!q.nova && !q.erro && !q.recuperar && user && salesEnabled)
+  if (!q.nova && !q.erro && !q.recuperar && user)
     redirect("/assinatura" + (cycle ? "?plano=" + cycle : ""));
-  const change = q.nova === "1" && !!user && (user.paid || salesEnabled);
+  const change = q.nova === "1" && !!user;
   const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
       <Brand />
       <Login
         initial={
-          change ? "change" : q.recuperar === "1" || error ? "reset" : "login"
+          change
+            ? "change"
+            : q.recuperar === "1" || error
+              ? "reset"
+              : cycle
+                ? "signup"
+                : "login"
         }
         error={error}
         cycle={cycle}

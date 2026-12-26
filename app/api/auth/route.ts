@@ -49,7 +49,6 @@ export async function POST(req: Request) {
     const current = await account();
     if (
       !current ||
-      (!current.paid && !salesEnabled) ||
       password.length < 8 ||
       (await db.auth.updateUser({ password })).error
     )
@@ -78,7 +77,7 @@ export async function POST(req: Request) {
           : "E-mail ou senha incorretos. Confira também se o cadastro foi confirmado.",
       );
     const customer = await account();
-    if (!customer || (!customer.paid && !salesEnabled)) {
+    if (!customer) {
       await db.auth.signOut({ scope: "local" });
       return invalid("E-mail ou senha incorretos ou acesso não autorizado.");
     }
@@ -90,7 +89,7 @@ export async function POST(req: Request) {
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: 3600,
+        maxAge: 86400,
       });
     if (mode === "signup" && password.length < 8)
       return invalid("Use 8 caracteres ou mais.");
@@ -99,7 +98,10 @@ export async function POST(req: Request) {
         ? await db.auth.signUp({
             email,
             password,
-            options: { emailRedirectTo: redirectTo },
+            options: {
+              emailRedirectTo: redirectTo,
+              data: { selected_cycle: selected },
+            },
           })
         : await db.auth.resetPasswordForEmail(email, {
             redirectTo: redirectTo + "?recuperar=1",

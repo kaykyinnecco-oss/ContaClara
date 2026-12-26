@@ -1,7 +1,5 @@
-import { salesEnabled } from "./payments";
-// Billing can only be re-enabled together with the corresponding database policies.
 export function accessAllowed(owner: unknown, subscribed: boolean) {
-  return owner === true || (salesEnabled && subscribed);
+  return owner === true || subscribed === true;
 }
 const attempts = new Map<string, { count: number; until: number }>();
 export function limited(key: string, now = Date.now()) {

@@ -16,7 +16,6 @@ export async function POST(req: Request) {
   const origin = siteOrigin(req.headers.get("host"));
   const reject = (status: number) => Response.json({ ok: false }, { status });
   if (
-    !salesEnabled ||
     req.headers.get("origin") !== origin ||
     req.headers.get("host") !== new URL(origin).host ||
     !req.headers.get("content-type")?.startsWith("application/json")
@@ -32,6 +31,7 @@ export async function POST(req: Request) {
   if (limited("billing:" + cmd.action + ":" + user.id)) return reject(429);
   try {
     if (cmd.action === "checkout") {
+      if (!salesEnabled) return reject(403);
       if (user.paid) return reject(409);
       const prices = await planPrices();
       if (!prices) return reject(503);

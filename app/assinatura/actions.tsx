@@ -83,7 +83,9 @@ export default function Actions({
         location.assign(result.url);
         return;
       }
-      location.replace("/assinatura");
+      location.replace(
+        action === "cancel" ? "/assinatura" : "/assinatura?retorno=1",
+      );
     } catch {
       say(
         action === "cancel"
@@ -130,7 +132,7 @@ export default function Actions({
               <div
                 className="stack"
                 role="group"
-                aria-label="Cancelar renovação"
+                aria-label="Cancelar assinatura"
               >
                 <p>
                   Deseja interromper as próximas cobranças? Você mantém o acesso
@@ -157,7 +159,7 @@ export default function Actions({
                 disabled={busy}
                 onClick={() => ask(true)}
               >
-                {cycle ? "Cancelar pedido pendente" : "Cancelar renovação"}
+                {cycle ? "Cancelar pedido pendente" : "Cancelar assinatura"}
               </button>
             ))}
         </>

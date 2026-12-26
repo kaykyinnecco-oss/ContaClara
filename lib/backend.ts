@@ -3,7 +3,6 @@ import { cookies, headers } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { solarPrices } from "./pricing";
 import { accessAllowed } from "./access";
-import { salesEnabled } from "./payments";
 const url = () => process.env.SUPABASE_URL!;
 const key = () => process.env.SUPABASE_PUBLISHABLE_KEY!;
 export async function planPrices() {
@@ -61,12 +60,14 @@ export async function account(readOnly = false) {
   const { data: grant, error } = await db.rpc("check_owner_access");
   const owner = !error && grant === true;
   const subscribed =
-    salesEnabled &&
+    !owner &&
     !!(
       await db
         .from("subscriptions")
         .select("user_id")
         .eq("user_id", user.id)
+        .eq("status", "active")
+        .gt("ends_at", new Date().toISOString())
         .maybeSingle()
     ).data;
   return {

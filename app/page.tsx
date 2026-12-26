@@ -92,7 +92,7 @@ async function PlanComparison() {
         </p>
         {salesEnabled && (
           <Link className="btn choose" href={"/entrar?plano=" + annual.id}>
-            Escolher anual
+            Assinar plano anual
           </Link>
         )}
       </article>
@@ -120,7 +120,7 @@ async function PlanComparison() {
             className="secondary choose"
             href={"/entrar?plano=" + monthly.id}
           >
-            Escolher mensal
+            Assinar plano mensal
           </Link>
         )}
       </article>
@@ -354,7 +354,7 @@ export default function Home() {
         </Suspense>
         <div className="planAccess">
           <Link className="btn" href="/entrar">
-            Entrar no Conta Clara <LogIn aria-hidden="true" />
+            Já sou assinante. Entrar <LogIn aria-hidden="true" />
           </Link>
           <small>
             <ShieldCheck aria-hidden="true" /> Acesso com e-mail e senha

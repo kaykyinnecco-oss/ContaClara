@@ -19,6 +19,7 @@ const typography = process.argv.includes("--typography")
   ? await import("./typography.mjs")
   : null;
 const log = [];
+const commercial = process.argv.includes("--commercial");
 let enabled = false;
 let failedDelivery = false;
 let writes = 0;
@@ -41,6 +42,7 @@ const api = createServer((req, res) => {
       expires_in: 3600,
     });
   if (p === "/auth/v1/user" || p === "/auth/v1/signup") return respond(user);
+  if (p === "/rest/v1/rpc/billing_command") return respond(null);
   if (p === "/rest/v1/rpc/check_owner_access") return respond(enabled);
   if (typography && typography.fixture(req, url, respond)) return;
   if (p === "/rest/v1/summaries" && req.method !== "GET") writes++;
@@ -63,6 +65,15 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      ...(commercial
+        ? {
+            CC_SALES_ENABLED: "true",
+            CC_BILLING_KEY: randomUUID(),
+            MP_ACCESS_TOKEN: randomUUID(),
+            MP_WEBHOOK_SECRET: randomUUID(),
+            CC_SITE_URL: " ",
+          }
+        : {}),
       VERCEL_ENV: "production",
       SUPABASE_URL: "http://127.0.0.1:" + api.address().port,
       SUPABASE_PUBLISHABLE_KEY: randomUUID(),
@@ -89,6 +100,36 @@ async function testAuth() {
     } catch {
       await new Promise((r) => setTimeout(r, 250));
     }
+  }
+  if (commercial) {
+    for (const [id, label] of [
+      ["annual", "anual"],
+      ["monthly", "mensal"],
+    ]) {
+      await page.context().clearCookies();
+      await page.goto(base + "/entrar?plano=solar-" + id);
+      await fill();
+      await click("Criar conta");
+      await page.getByText("Confira seu e-mail").waitFor();
+      await page.goto(base + "/auth/callback?code=" + randomUUID());
+      await page.getByText("Confirme o plano " + label).waitFor();
+      await page.screenshot({
+        path: "tmp/confirm-" + id + ".png",
+        fullPage: true,
+      });
+      assert.equal((await page.request.get(base + "/api/data")).status(), 403);
+      assert.equal(
+        (
+          await page.request.post(base + "/api/assinatura", {
+            headers: { origin: base },
+            data: { action: "checkout", cycle: "solar-" + id, cents: 1 },
+          })
+        ).status(),
+        400,
+      );
+    }
+    console.log("OK signup + PKCE + confirmed plan + unpaid and price guards");
+    return;
   }
   if (typography) {
     enabled = true;
@@ -240,7 +281,10 @@ async function testAuth() {
   enabled = false;
   await fill();
   await click("Entrar");
-  await page.locator("main [role=alert]").waitFor();
+  await page.waitForURL("**/assinatura");
+  assert.equal((await post("history")).status(), 403);
+  await page.context().clearCookies();
+  await page.goto(base + "/entrar");
   enabled = true;
   await fill();
   await page.getByRole("checkbox").check();
@@ -255,7 +299,7 @@ async function testAuth() {
   for (const action of ["history", "analyze", "save", "catalog", "remove"])
     assert.equal((await post(action)).status(), 403);
   await page.reload();
-  await page.waitForURL("**/entrar?restrito=1");
+  await page.waitForURL("**/assinatura");
   enabled = true;
   await page.context().clearCookies();
   await page.goto(base + "/app");

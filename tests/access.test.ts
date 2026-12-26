@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { accessAllowed, limited } from "../lib/access";
-test("Só a identidade confirmada e autorizada passa, mesmo com assinatura", () => {
+test("Proprietário e assinante pago independem de novas vendas", () => {
   for (const result of [null, undefined, "true", false, 1])
-    assert.equal(accessAllowed(result, true), false);
+    assert.equal(accessAllowed(result, false), false);
+  assert.equal(accessAllowed(false, true), true);
   assert.equal(accessAllowed(true, false), true);
 });
 test("limita tentativas por origem e libera após o intervalo", () => {

@@ -515,7 +515,7 @@ export default function Workspace() {
               ) : (
                 !session?.local && (
                   <Link href="/assinatura" className="secondary">
-                    Plano, pagamentos e renovação <ChevronRight />
+                    Minha assinatura <ChevronRight />
                   </Link>
                 )
               )}

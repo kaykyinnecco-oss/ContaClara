@@ -159,6 +159,8 @@ export async function refresh(
   expected?: string,
 ) {
   const order = await current(customer);
+  if (cancel && (!order || order.state === "failed" || order.ref !== expected))
+    throw Error("agreement changed");
   if (!order || order.state === "failed") return order;
   let a = await findAgreement(order);
   if (cancel && a.status !== "cancelled") {
@@ -168,7 +170,9 @@ export async function refresh(
     a = await findAgreement(order);
     if (a.status !== "cancelled") throw Error("not confirmed");
   }
-  return sync(order, a);
+  const saved = await sync(order, a, undefined, cancel);
+  if (cancel && saved?.state !== "cancelled") throw Error("not confirmed");
+  return saved;
 }
 export async function reconcile(topic: string, resource: string) {
   let i: Invoice | undefined;
@@ -194,4 +198,13 @@ export async function reconcile(topic: string, resource: string) {
   if (a.id !== id || !z.uuid().safeParse(a.external_reference).success) return;
   const order = await ledger("lookup", { ref: a.external_reference });
   if (order) await sync(order, a, i);
+}
+export async function recoverBatch() {
+  const refs = z.array(z.uuid()).parse(await ledger("batch", {}));
+  return Promise.allSettled(
+    refs.map(async (ref) => {
+      const o = await ledger("lookup", { ref });
+      if (o && o.state !== "failed") await sync(o, await findAgreement(o));
+    }),
+  );
 }

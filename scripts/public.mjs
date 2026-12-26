@@ -85,7 +85,7 @@ for (const [engine, opts] of engines) {
       await checkPage(page);
       assert.doesNotMatch(
         await page.locator("body").innerText(),
-        /assinatura indisponível|vendas ainda|simulação fictícia|convite|exemplo fictício|criar conta|preço previsto|em breve|assinar por|revisão local/i,
+        /assinatura indisponível|vendas ainda|simulação fictícia|convite|exemplo fictício|preço previsto|em breve|assinar por|revisão local/i,
       );
       if (path === "/") await checkPlans(page);
       for (const width of widths) {
@@ -143,7 +143,7 @@ for (const [engine, opts] of engines) {
           await page
             .locator('a[href*="plano="],a[href*="checkout"],form,#plano button')
             .count(),
-          0,
+          process.env.EXPECT_SALES === "true" ? 2 : 0,
         );
         assert.equal(await page.locator(".steps article").count(), 3);
         assert.equal(await page.locator(".faq summary").count(), 5);
@@ -211,7 +211,9 @@ for (const [engine, opts] of engines) {
           assert.ok(await item.locator("p").isVisible());
           await item.locator("summary").click();
         }
-        await page.getByText("Entrar no Conta Clara", { exact: true }).click();
+        await page
+          .getByText("Já sou assinante. Entrar", { exact: true })
+          .click();
         await page.waitForURL("**/entrar");
       } else {
         await page.setViewportSize({ width: 390, height: 425 });
@@ -244,7 +246,14 @@ for (const [engine, opts] of engines) {
               remember: false,
             },
       });
-      assert.equal(r.status(), path.endsWith("data") ? 401 : 403);
+      assert.equal(
+        r.status(),
+        path.endsWith("data")
+          ? 401
+          : process.env.EXPECT_SALES === "true"
+            ? 400
+            : 403,
+      );
     }
     await page.goto(origin + "/auth/callback?recuperar=1&error=access_denied");
     await page.getByText(/Esse link venceu/).waitFor();

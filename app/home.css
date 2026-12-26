@@ -1413,3 +1413,20 @@ footer nav {
   color: var(--blue);
   min-height: 44px;
 }
+.home #plano .cycles .choose {
+  min-height: 54px;
+  font-size: 1.125rem;
+  font-weight: 750;
+  background: #ffda46;
+  color: #062654;
+  white-space: normal;
+  text-align: center;
+}
+.home #plano .cycles .secondary.choose {
+  background: #075acf;
+  color: white;
+  border-color: #075acf;
+}
+.home #plano .cycles .choose:hover {
+  filter: brightness(0.95);
+}

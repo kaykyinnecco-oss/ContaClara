@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   )
     redirect("/entrar?erro=1");
   const jar = await cookies();
-  const cycle = cycleId(jar.get("cc-cycle")?.value);
+  const cycle =
+    cycleId(jar.get("cc-cycle")?.value) ??
+    cycleId((await db.auth.getUser()).data.user?.user_metadata.selected_cycle);
   jar.delete("cc-cycle");
   if (salesEnabled && cycle && !q.has("recuperar"))
     redirect("/assinatura?plano=" + cycle);
