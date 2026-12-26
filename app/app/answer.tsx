@@ -15,7 +15,6 @@ import {
   money,
   num,
   cycle,
-  differentBases,
   labels,
   readingSchema,
   type Reading,
@@ -31,10 +30,20 @@ import {
 } from "@/lib/analysis";
 import type { Provider } from "@/lib/national";
 
+import { priceNote } from "@/lib/national";
+function longDate(v: string) {
+  return new Date(
+    v.split("/").reverse().join("-") + "T12:00Z",
+  ).toLocaleDateString("pt-BR", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  });
+}
 function Audio({ text }: { text: string }) {
   const [state, set] = useState("idle");
   useEffect(() => () => window.speechSynthesis?.cancel(), [text]);
-  function play() {
+  async function play() {
     const synth = window.speechSynthesis;
     if (!synth) {
       set("error");
@@ -50,18 +59,37 @@ function Audio({ text }: { text: string }) {
       set("playing");
       return;
     }
+    if (synth.getVoices && !synth.getVoices().length) {
+      set("waiting");
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          synth.removeEventListener("voiceschanged", done);
+          resolve();
+        };
+        synth.addEventListener("voiceschanged", done);
+        setTimeout(done, 1000);
+      });
+    }
+    if (typeof SpeechSynthesisUtterance === "undefined") {
+      set("error");
+      return;
+    }
     const speech = new SpeechSynthesisUtterance(text);
     speech.lang = "pt-BR";
     speech.onend = () => set("idle");
     speech.onerror = () => set("error");
     set("playing");
-    synth.speak(speech);
+    try {
+      synth.speak(speech);
+    } catch {
+      set("error");
+    }
   }
   return state === "error" ? (
-    <small>Leitura em voz alta indisponível neste dispositivo.</small>
+    <button onClick={play}>Tentar ouvir novamente</button>
   ) : (
     <div className="listen">
-      <button onClick={play}>
+      <button disabled={state === "waiting"} onClick={play}>
         {state === "playing" ? (
           <>
             <Pause />
@@ -107,6 +135,8 @@ export function Region(props: { file: File; area: Area }) {
   return <div ref={marker}>{visible && <Excerpt {...props} />}</div>;
 }
 function Excerpt({ file, area }: { file: File; area: Area }) {
+  const dialog = useRef<HTMLDialogElement>(null),
+    [zoom, setZoom] = useState(2);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -124,16 +154,15 @@ function Excerpt({ file, area }: { file: File; area: Area }) {
         const scale = Math.min(9, 1050 / Math.max(1, area.width));
         const viewport = page.getViewport({ scale });
         const [x, y] = viewport.convertToViewportPoint(area.x, area.y);
-        el.width = Math.min(1120, viewport.width);
-        el.height = 340;
-        const left = Math.max(
-            0,
-            Math.min(
-              viewport.width - el.width,
-              x - Math.min(310, (el.width - area.width * scale) / 2),
-            ),
-          ),
-          top = Math.max(0, y - 116);
+        const [right, upper] = viewport.convertToViewportPoint(
+          area.x + area.width,
+          area.y + area.height,
+        );
+        const pad = 12;
+        const left = Math.min(x, right) - pad,
+          top = Math.min(upper, y) - pad;
+        el.width = Math.ceil(Math.abs(right - x)) + pad * 2;
+        el.height = Math.ceil(Math.abs(upper - y) * 1.28) + pad * 2;
         await page.render({
           canvas: el,
           viewport,
@@ -141,14 +170,14 @@ function Excerpt({ file, area }: { file: File; area: Area }) {
         }).promise;
         const ctx = el.getContext("2d");
         if (ctx) {
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, el.width, pad);
+          ctx.fillRect(0, el.height - pad, el.width, pad);
+          ctx.fillRect(0, 0, pad - 2, el.height);
+          ctx.fillRect(el.width - pad + 2, 0, pad - 2, el.height);
           ctx.strokeStyle = "#b85d00";
           ctx.lineWidth = 4;
-          ctx.strokeRect(
-            x - left - 8,
-            y - top - area.height * scale - 6,
-            area.width * scale + 16,
-            area.height * 4 + 18,
-          );
+          ctx.strokeRect(4, 4, el.width - 8, el.height - 8);
         }
       } finally {
         await task.destroy();
@@ -164,7 +193,45 @@ function Excerpt({ file, area }: { file: File; area: Area }) {
   return failed ? (
     <small>Confira o PDF original na página {area.page}.</small>
   ) : (
-    <canvas ref={canvas} aria-label={"Trecho da página " + area.page} />
+    <>
+      <button
+        className="snippet"
+        type="button"
+        aria-label="Ampliar trecho"
+        onClick={() => {
+          const el = dialog.current!.querySelector("canvas")!,
+            src = canvas.current!;
+          el.width = src.width;
+          el.height = src.height;
+          el.getContext("2d")?.drawImage(src, 0, 0);
+          dialog.current?.showModal();
+        }}
+      >
+        <canvas ref={canvas} aria-label={"Trecho da página " + area.page} />
+      </button>
+      <dialog ref={dialog} aria-label="Trecho ampliado">
+        <button
+          type="button"
+          className="link"
+          onClick={() => dialog.current?.close()}
+        >
+          Fechar
+        </button>
+        <label>
+          Ampliação
+          <input
+            type="range"
+            min="1"
+            max="6"
+            value={zoom}
+            onChange={(e) => setZoom(+e.target.value)}
+          />
+        </label>
+        <div className="pan">
+          <canvas style={{ width: zoom * 100 + "%" }} />
+        </div>
+      </dialog>
+    </>
   );
 }
 export const prompts = {
@@ -385,15 +452,28 @@ function Numbers({ data: a }: { data: Analysis }) {
       </p>
       {s.saved != null ? (
         <div className="printEstimate">
-          <p className="pair">
-            Conta estimada sem solar<b>{money(s.without!)}</b>
-          </p>
           <div className="saved">
-            Economia total estimada
+            Economia estimada no mês
             <strong>
               {money(s.saved)} · {num(s.percent!)}%
             </strong>
           </div>
+          {a.memory?.method === "invoice-v1" && (
+            <>
+              <p className="pair">
+                Desconto na fatura<b>{money(discount(a.bill)!)}</b>
+              </p>
+              <p className="pair">
+                Economia estimada pelo uso direto das placas
+                <b>{money(a.memory.directValue!)}</b>
+              </p>
+            </>
+          )}
+          <p>
+            Sem as placas, sua conta seria de cerca de{" "}
+            <b>{money(s.without!)}</b>.
+          </p>
+          {a.memory?.method === "invoice-v1" && <p>{priceNote}</p>}
         </div>
       ) : (
         <p>
@@ -482,19 +562,16 @@ export default function Answer(props: Props) {
       {credit != null && b.solarCredits && (
         <>
           <p className="pair">
-            Crédito de energia (TE)<b>{money(b.solarCredits.energy)}</b>
+            Desconto na energia<b>{money(b.solarCredits.energy)}</b>
           </p>
           <p className="pair">
-            Crédito de rede (TUSD)<b>{money(b.solarCredits.grid)}</b>
+            Desconto no uso da rede<b>{money(b.solarCredits.grid)}</b>
           </p>
           <p className="pair">
             <strong>Créditos aplicados</strong>
             <b>{money(credit)}</b>
           </p>
-          <small>
-            Somamos os dois descontos da fatura. O total a pagar já considera
-            esses créditos.
-          </small>
+          <small>Esse desconto já está incluído no valor da sua conta.</small>
         </>
       )}
       {c && (
@@ -563,7 +640,10 @@ export default function Answer(props: Props) {
         <section className="card answer monthly">
           <h2>Resumo do mês</h2>
           <p>
-            {copy.summary
+            {(credit != null && c && c.rest > 0
+              ? copy.summary.split(" Dos ")[0]
+              : copy.summary
+            )
               .split(/(R\$ [\d.,]+\d|[\d.,]+ kWh)/g)
               .map((part, i) =>
                 i % 2 ? (
@@ -575,11 +655,15 @@ export default function Answer(props: Props) {
           </p>
           {(c || credit != null || b.injected != null) && (
             <details className="paperOnlyScreen">
-              <summary>Como chegamos a esse valor?</summary>
+              <summary>
+                {credit != null
+                  ? "De onde vêm os " + money(credit) + " de desconto?"
+                  : "Como chegamos a esse valor?"}
+              </summary>
               {detailValues}
               {file && detailSources.length > 0 && (
-                <div className="sourceList">
-                  <h3>Origem dos valores</h3>
+                <details className="sourceList">
+                  <summary>Ver os valores na minha fatura</summary>
                   {detailSources.map((key) => {
                     const region = evidence[key].area!;
                     return (
@@ -587,11 +671,28 @@ export default function Answer(props: Props) {
                         <summary>
                           {sources[key]} · pág. {region.page}
                         </summary>
+                        <b>
+                          {key === "total"
+                            ? money(b.total!)
+                            : key === "gd"
+                              ? "GD " + b.gd
+                              : key.startsWith("credit-") && b.solarCredits
+                                ? money(
+                                    key === "credit-grid"
+                                      ? b.solarCredits.grid
+                                      : b.solarCredits.energy,
+                                  )
+                                : ["consumed", "offset", "injected"].includes(
+                                      key,
+                                    ) && Reflect.get(b, key) != null
+                                  ? num(Reflect.get(b, key)) + " kWh"
+                                  : ""}
+                        </b>
                         <Region file={file} area={region} />
                       </details>
                     );
                   })}
-                </div>
+                </details>
               )}
             </details>
           )}
@@ -622,7 +723,41 @@ export default function Answer(props: Props) {
               ? "Por que ainda paguei?"
               : "Cobranças identificadas"}
           </h2>
-          <p>{copy.why.replaceAll("R$ ", "R$\u00a0")}</p>
+          {credit != null &&
+          c &&
+          c.rest > 0 &&
+          b.total != null &&
+          b.charges?.light != null &&
+          !Object.entries(b.charges).some(
+            ([k, v]) => v && !["energy", "grid", "light"].includes(k),
+          ) ? (
+            <>
+              <p>
+                Dos {num(b.consumed!)} kWh que você usou da rede, os créditos
+                cobriram {num(b.offset!)}. Restaram {num(c.rest)} kWh sem
+                cobertura.
+              </p>
+              <p className="pair">
+                Energia após os descontos<b>{money(b.charges.energy!)}</b>
+              </p>
+              <p className="pair">
+                Uso da rede após os descontos<b>{money(b.charges.grid!)}</b>
+              </p>
+              <p className="pair">
+                Iluminação pública<b>{money(b.charges.light)}</b>
+              </p>
+              <p className="pair">
+                Total<b>{money(b.total)}</b>
+              </p>
+              {taxTotal(b) != null && (
+                <small>
+                  Os {money(taxTotal(b)!)} de impostos já estão incluídos.
+                </small>
+              )}
+            </>
+          ) : (
+            <p>{copy.why}</p>
+          )}
         </section>
       )}
       {copy.comparison && (
@@ -660,13 +795,6 @@ export default function Answer(props: Props) {
               Para incluir a energia das placas que você usou direto em casa,
               precisamos saber quanto elas geraram nesse período.
             </p>
-            {differentBases(b) && !a.savings && (
-              <small>
-                Os impostos têm bases diferentes. Com a geração, podemos
-                calcular o consumo em kWh. Para estimar o valor em reais, faltam
-                as regras de impostos e iluminação sem solar.
-              </small>
-            )}
             {missing && (b.profile === "shared" || b.profile === "battery") ? (
               <p>
                 {unavailable} Você pode alterar o tipo de instalação em Corrigir
@@ -685,24 +813,29 @@ export default function Answer(props: Props) {
             ) : (
               <>
                 {(!b.profile || b.profile !== "local") && (
-                  <label>
-                    Este imóvel usa bateria ou divide créditos com outros
-                    imóveis?
-                    <select
-                      name="profile"
-                      value={profile ?? ""}
-                      onChange={(e) =>
-                        setProfile(
-                          (e.target.value || undefined) as Reading["profile"],
-                        )
-                      }
-                    >
-                      <option value="">Escolha uma opção</option>
-                      <option value="local">Não</option>
-                      <option value="battery">Tenho bateria</option>
-                      <option value="shared">Divido créditos</option>
-                    </select>
-                  </label>
+                  <fieldset className="profiles">
+                    <legend>Como você usa a energia das placas?</legend>
+                    {(["local", "battery", "shared"] as const).map((v, i) => (
+                      <label key={v}>
+                        <input
+                          type="radio"
+                          name="profile"
+                          checked={profile === v}
+                          onChange={() => setProfile(v)}
+                        />
+                        {
+                          [
+                            "Só este imóvel, sem bateria",
+                            "Tenho bateria",
+                            "Divido créditos com outro imóvel",
+                          ][i]
+                        }
+                      </label>
+                    ))}
+                    <button className="link" onClick={() => modeSet("idle")}>
+                      Não sei agora
+                    </button>
+                  </fieldset>
                 )}
                 {profile && !b.profile && b.unit && (
                   <label className="check">
@@ -737,10 +870,11 @@ export default function Answer(props: Props) {
                 ) : profile === "local" ? (
                   <form className="stack" onSubmit={calculate}>
                     <label>
-                      Quanto suas placas geraram de {period!.from.slice(0, 5)} a{" "}
-                      {period!.through.slice(0, 5)}?
+                      Quanto suas placas geraram de {longDate(period!.from)} a{" "}
+                      {longDate(period!.through)}?
                       <small>
-                        Veja a geração em kWh no aplicativo das placas
+                        Abra o aplicativo das suas placas. Procure Geração ou
+                        Produção. Selecione essas datas e digite o total em kWh.
                       </small>
                       <input
                         name="kwh"
@@ -754,6 +888,25 @@ export default function Answer(props: Props) {
                         placeholder="Geração em kWh"
                       />
                     </label>
+                    <details>
+                      <summary>Onde encontro esse número?</summary>
+                      <p>
+                        No histórico do inversor, escolha o período
+                        personalizado e veja a produção acumulada em kWh.
+                      </p>
+                    </details>
+                    {b.generation != null && (
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={async () => {
+                          if (await run({ ...b, generation: undefined }))
+                            modeSet("idle");
+                        }}
+                      >
+                        Apagar geração
+                      </button>
+                    )}
                     {error && <p role="alert">{error}</p>}
                     <button className="btn" disabled={busy}>
                       Calcular economia
@@ -763,7 +916,7 @@ export default function Answer(props: Props) {
               </>
             )}
             <button className="link" onClick={() => modeSet("idle")}>
-              Não sei agora
+              Ver depois
             </button>
           </>
         )}
@@ -839,7 +992,7 @@ export default function Answer(props: Props) {
         </details>
         {a.savings && (
           <details>
-            <summary>Como calculamos</summary>
+            <summary>Ver o cálculo</summary>
             <p>
               Da geração das placas, descontamos o que foi para a rede. Somamos
               o restante ao consumo da rede.
@@ -849,7 +1002,7 @@ export default function Answer(props: Props) {
             ))}
           </details>
         )}
-        {saved && !file && !b.solarCredits && (
+        {saved && !file && !b.prices && (
           <p className="reread">
             Para conferir os lançamentos originais, toque em “Escolher outra
             fatura” e abra o PDF deste mês novamente.

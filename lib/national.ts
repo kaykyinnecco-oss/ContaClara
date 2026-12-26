@@ -25,6 +25,8 @@ export type Rates = {
   flags: Record<string, [string, string | null]>;
 };
 export const memorySchema = z.object({
+  method: z.enum(["invoice-v1", "tariff-v1"]).optional(),
+  directValue: z.number().int().optional(),
   version: z.string().max(64),
   reason: z.string().max(260).optional(),
   steps: z.array(z.string().max(360)).max(9),
@@ -39,7 +41,7 @@ export type Memory = z.infer<typeof memorySchema>;
 const round = (n: number) => Math.round(n * 1e9) / 1e9;
 const fmt = (n: number) =>
   n.toLocaleString("pt-BR", { maximumFractionDigits: 6 });
-export function national(b: Bill, r?: Rates): Memory {
+function tariff(b: Bill, r?: Rates): Memory {
   const m: Memory = { version: r?.version || "vazio", steps: [] };
   const stop = (reason: string) => ({ ...m, reason });
   if (b.category !== "B1")
@@ -208,4 +210,96 @@ export function national(b: Bill, r?: Rates): Memory {
   m.saved = without - real;
   m.percent = Math.round((m.saved * 1000) / without) / 10;
   return m;
+}
+export const priceNote =
+  "Usamos o preço da energia desta conta e mantivemos a iluminação pública. O valor real pode variar.";
+export function national(b: Bill, r?: Rates): Memory {
+  const primary = tariff(b, r);
+  if (primary.without != null) return { ...primary, method: "tariff-v1" };
+  const p = b.prices,
+    c = b.solarCredits;
+  if (
+    !p ||
+    !c ||
+    b.category !== "B1" ||
+    b.profile !== "local" ||
+    b.injected == null ||
+    b.generation == null ||
+    b.generation < b.injected ||
+    !b.offset ||
+    b.consumed <= b.offset ||
+    b.start !== p.start ||
+    b.end !== p.end ||
+    b.charges.light == null ||
+    b.charges.light < 0 ||
+    b.charges.energy == null ||
+    b.charges.grid == null ||
+    b.extra ||
+    Object.entries(b.charges).some(
+      ([k, v]) => v !== 0 && !["energy", "grid", "light"].includes(k),
+    ) ||
+    Object.values(b.charges).reduce((x, y) => x + y, 0) !== b.total ||
+    Math.abs(b.consumed - b.offset - p.quantity) > 1e-7 ||
+    b.consumed <= (b.floor ?? 0)
+  )
+    return primary;
+  const scale = 1000000000n;
+  const fixed = (s: string) => {
+    const [a, f = ""] = s.split(".");
+    return BigInt(a + f.padEnd(9, "0"));
+  };
+  const te = fixed(p.energy),
+    tu = fixed(p.grid);
+  const units = (v: number) => BigInt(Math.round(v * 1e6));
+  const cost = (q: bigint, rate: bigint) =>
+    Number((q * rate + scale * 5000n) / (scale * 10000n));
+  if (
+    te <= 0n ||
+    tu <= 0n ||
+    Math.abs(cost(units(p.quantity), te) - p.energyValue) > 1 ||
+    Math.abs(cost(units(p.quantity), tu) - p.gridValue) > 1 ||
+    p.energyValue > b.charges.energy + c.energy ||
+    p.gridValue > b.charges.grid + c.grid
+  )
+    return primary;
+  const direct = units(b.generation) - units(b.injected),
+    directValue = cost(direct, te + tu),
+    credit = c.energy + c.grid,
+    saved = credit + directValue,
+    without = b.total + saved;
+  const br = (n: number) => "R$ " + (n / 100).toFixed(2).replace(".", ",");
+  return {
+    method: "invoice-v1",
+    version: p.source,
+    directValue,
+    saved,
+    without,
+    percent: Math.round((saved * 1000) / without) / 10,
+    steps: [
+      "Preço por kWh com tributos nas linhas de energia consumida faturada. TE de R$ " +
+        p.energy.replace(".", ",") +
+        " + TUSD de R$ " +
+        p.grid.replace(".", ",") +
+        " = R$ " +
+        (Number(te + tu) / 1e9).toLocaleString("pt-BR", {
+          maximumFractionDigits: 9,
+        }) +
+        ".",
+      fmt(b.generation) +
+        " − " +
+        fmt(b.injected) +
+        " = " +
+        fmt(Number(direct) / 1e6) +
+        " kWh usados em casa. Pelo preço da conta, isso equivale a " +
+        br(directValue) +
+        ".",
+      br(credit) +
+        " + " +
+        br(directValue) +
+        " = " +
+        br(saved) +
+        " de economia estimada.",
+      priceNote,
+    ],
+  };
 }

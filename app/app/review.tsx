@@ -94,6 +94,14 @@ export default function Review({
         start: f.get("start") || undefined,
         end: f.get("end") || undefined,
         consumed: number(f, "consumed"),
+        prices:
+          b.unit === unit &&
+          b.cnpj === cnpj &&
+          b.start === f.get("start") &&
+          b.end === f.get("end") &&
+          b.injected === readings.injected
+            ? b.prices
+            : undefined,
         taxes: b.taxes,
         solarCredits:
           energy != null && grid != null ? { energy, grid } : undefined,

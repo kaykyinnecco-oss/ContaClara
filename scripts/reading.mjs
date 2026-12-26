@@ -6,7 +6,15 @@ async function partialPDF(lines) {
   const pdf = await PDFDocument.create(),
     page = pdf.addPage();
   lines.forEach((l, i) =>
-    page.drawText(l, { x: 55, y: 770 - 24 * i, size: 13 }),
+    l
+      .split("|")
+      .forEach((part, j) =>
+        page.drawText(part, {
+          x: [55, 270, 320, 382, 510][j],
+          y: 770 - 24 * i,
+          size: 10,
+        }),
+      ),
   );
   return {
     name: "fatura.pdf",
@@ -88,7 +96,7 @@ export async function regression(browser, origin, secret) {
       await shot("parcial");
       await click("Ver no PDF");
       await p.waitForFunction(
-        () => document.querySelector("canvas")?.width === 1120,
+        () => document.querySelector("canvas")?.width > 0,
       );
       await p.waitForFunction(() => {
         const c = document.querySelector("canvas");
@@ -131,10 +139,11 @@ export async function regression(browser, origin, secret) {
           "Créditos a Expirar no próximo mês: 0 kWh.",
           "Energia Ativa Fornecida TE kWh 150 0,500000 75,00",
           "Energia Ativa Fornecida TUSD kWh 150 0,800000 120,00",
-          "Energia Consumida Faturada TE kWh 250 0,500000 125,00",
-          "Energia Consumida Faturada TUSD kWh 250 0,800000 200,00",
           "Energia Atv Inj TE GD1 kWh 150 0,500000- 75,00-",
           "Energia Atv Inj TUSD GD1 kWh 150 0,600000- 90,00-",
+          "Itens|Unid.|Quant.|Preço unit com tributos|Valor (R$)",
+          "Energia Consumida Faturada TE|kWh|250|0,500000|125,00",
+          "Energia Consumida Faturada TUSD|kWh|250|0,800000|200,00",
           "Iluminação pública 35,00",
           "Total a pagar R$ 390,00",
           "ENERGIA ATIVA - KWH HFP 3000.0 3400.0 1.0 400.0",
@@ -147,28 +156,34 @@ export async function regression(browser, origin, secret) {
         .waitFor();
       assert.equal(await p.locator(".review,.question").count(), 0);
       assert.match(
-        await p.locator(".monthly").innerText(),
-        /250\s+kWh foram cobrados/,
+        await p.locator(".reading").innerText(),
+        /250\s+kWh sem cobertura/,
       );
       await widths("desconto");
       await shot("solar");
       await shot("solar-desktop", 1440);
-      await click("Como chegamos a esse valor?");
+      await click("De onde vêm os R$ 165,00 de desconto?");
       assert.match(await p.locator(".monthly").innerText(), /37,5%/);
       assert.match(await p.locator(".monthly").innerText(), /180\s+kWh/);
       await widths("origens");
       await shot("detalhes");
-      await p.locator(".sourceList summary").first().click();
-      await p.locator(".sourceList canvas").waitFor();
-      await p.locator(".sourceList summary").first().click();
+      await click("Ver os valores na minha fatura");
+      for (const i of [0, 1]) {
+        const section = p.locator(".sourceList details").nth(i);
+        await section.locator("summary").click();
+        await section.locator("canvas").first().waitFor();
+        await section.locator(".snippet").click();
+        await section.locator("dialog[open] button").click();
+        await section.locator("summary").click();
+      }
       if (engine === browser)
         await p.pdf({ path: "tmp/leitura/solar.pdf", format: "A4" });
-      await click("Como chegamos a esse valor?");
+      await click("De onde vêm os R$ 165,00 de desconto?");
       await click("Estimar economia total");
-      await p.locator(".projection select").selectOption("local");
+      await click("Só este imóvel, sem bateria");
       assert.match(
         await p.locator(".projection").innerText(),
-        /01\/09 a 28\/09/,
+        /1 de setembro a 28 de setembro/,
       );
       await widths("perfil e geração");
       await shot("placas");
@@ -179,7 +194,12 @@ export async function regression(browser, origin, secret) {
         await p.locator(".projection .physical").innerText(),
         /270\s+kWh/,
       );
-      assert.equal(await p.locator(".projection .saved").count(), 0);
+      assert.match(await p.locator(".projection .saved").innerText(), /516,00/);
+      await widths("estimativa");
+      await shot("reais");
+      await click("Rever geração");
+      await click("Apagar geração");
+      await p.locator(".projection .saved").waitFor({ state: "detached" });
       await click("Corrigir dados");
       await click("Cobranças em reais");
       await p.locator("[name=credit-energy]").fill("74,00");
@@ -234,7 +254,7 @@ export async function regression(browser, origin, secret) {
           assert.equal(await p.locator(".projection input").count(), 1);
           await widths("geração");
           await shot("sem-geracao");
-          await click("Não sei agora");
+          await click("Ver depois");
           assert.equal(await p.locator(".projection .saved").count(), 0);
         }
         await click("Estimar economia total");

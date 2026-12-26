@@ -47,6 +47,18 @@ const fields = z.strictObject({
   rate: z.number().positive().max(20).optional(),
   generation: kwh.optional(),
   rememberProfile: z.boolean().optional(),
+  prices: z
+    .strictObject({
+      source: z.literal("billed-taxed-v1"),
+      start: z.iso.date(),
+      end: z.iso.date(),
+      quantity: kwh,
+      energy: z.string().regex(/^\d{1,2}\.\d{2,9}$/),
+      grid: z.string().regex(/^\d{1,2}\.\d{2,9}$/),
+      energyValue: cents.positive(),
+      gridValue: cents.positive(),
+    })
+    .optional(),
   solarCredits: z
     .strictObject({
       energy: cents.positive(),
@@ -252,7 +264,7 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule, memory?: Memory) {
     physical &&
     memory?.without != null &&
     memory.without > 0 &&
-    !differentBases(b) &&
+    (!differentBases(b) || memory.method === "invoice-v1") &&
     memory.saved != null &&
     memory.percent != null &&
     memory.saved === memory.without - (b.total - (b.extra ?? 0)) &&

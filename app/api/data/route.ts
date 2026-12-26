@@ -256,17 +256,10 @@ export async function POST(req: Request) {
         (code) =>
           municipalities[code as keyof typeof municipalities] === current?.city,
       );
-      const memory = !rates
-        ? {
-            version: "indisponível",
-            steps: [],
-            reason:
-              "Sem tarifas e bandeiras atualizadas para este ciclo, só é possível estimar o consumo em kWh.",
-          }
-        : national(
-            { ...current, city: inArea ? current.city : undefined },
-            rates,
-          );
+      const memory = national(
+        { ...current, city: inArea ? current.city : undefined },
+        rates,
+      );
       memories.set(current, memory);
     } else if (!local && !current.cnpj) {
       // Older saved accounts can still be reopened, without guessing a national tariff.

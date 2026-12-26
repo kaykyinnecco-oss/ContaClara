@@ -199,13 +199,18 @@ export function describe(a: Analysis) {
       num(savings.consumed) +
       " kWh." +
       (savings.saved != null
-        ? " Economia total estimada de " +
+        ? " Economia estimada no mês de " +
           money(savings.saved) +
           " (" +
           num(savings.percent!) +
           "%) sobre a conta sem solar de " +
           money(savings.without!) +
-          "."
+          "." +
+          (a.memory?.method === "invoice-v1"
+            ? " O uso direto representa " +
+              money(a.memory.directValue!) +
+              " dessa economia. Usamos o preço desta conta e mantivemos a iluminação pública. O valor real pode variar."
+            : "")
         : " " +
           (a.memory?.reason ??
             "Os dados da conta ainda não permitem estimar a economia em reais."))

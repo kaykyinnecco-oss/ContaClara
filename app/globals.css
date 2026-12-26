@@ -1267,3 +1267,94 @@ dialog .history small {
 .reading .monthly .pair {
   align-items: baseline;
 }
+.reading .profiles {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.reading .profiles label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #adc6ea;
+  background: white;
+  border-radius: 14px;
+  min-height: 54px;
+  margin-top: 10px;
+}
+.reading .profiles label:has(:checked) {
+  background: #edf5ff;
+  border-color: #155ab4;
+}
+.reading .profiles input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  flex: none;
+}
+.reading .snippet {
+  width: 100%;
+  background: white;
+  border: 0;
+  padding: 0;
+  cursor: zoom-in;
+}
+.reading .pan {
+  overflow: auto;
+  max-height: 50vh;
+}
+.reading .pan canvas {
+  max-width: none;
+}
+.reading .pair {
+  flex-wrap: wrap;
+  margin-block: 10px;
+}
+.reading small,
+.reading summary,
+.reading p {
+  font-size: 1rem;
+}
+.reading .printEstimate p {
+  margin-block: 12px;
+}
+@media print {
+  .reading p,
+  .reading small {
+    font-size: 10pt;
+  }
+}
+
+.reading .answer:not(.monthly) .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  border-bottom: 1px solid #dde8f6;
+  padding-bottom: 10px;
+}
+.reading .answer:not(.monthly) .pair b {
+  max-width: 7em;
+}
+.reading .printEstimate .saved strong {
+  display: block;
+}
+@media (max-width: 22rem) {
+  .reading .answer:not(.monthly) .pair {
+    display: flex;
+  }
+}
+
+.reading details:not([open]) > summary:after {
+  content: "+";
+}
+.reading .printEstimate .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+@media (max-width: 22rem) {
+  .reading .printEstimate .pair {
+    display: flex;
+  }
+}

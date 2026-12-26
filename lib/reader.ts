@@ -268,6 +268,9 @@ export async function readLayout(
     );
   const solarCredits: Partial<Record<"energy" | "grid", number>> = {};
   const taxBases: NonNullable<Reading["taxBases"]> = {};
+  const rates = new Map<string, { q: number; rate: string; value: number }>();
+  let priceX: number | undefined,
+    blocked = false;
   const postedRows = new Set<string>();
   let baseColumn: Cell | undefined;
   const embedded = [
@@ -293,6 +296,7 @@ export async function readLayout(
     if (page !== l.page) {
       page = l.page;
       valueColumn = taxColumn = baseColumn = undefined;
+      priceX = undefined;
       historyX = Infinity;
       inHistory = false;
     }
@@ -312,6 +316,24 @@ export async function readLayout(
         if (candidates.length === 1) return candidates[0];
       }
     }
+    if (
+      /TARIFA BRANCA|B1 BAIXA RENDA|TARIFA POR HORARIO|DESCONTO ESPECIAL|FAIXA DE CONSUMO|HORARIO DE PONTA/.test(
+        s,
+      )
+    )
+      blocked = true;
+    const priceLabel = p.find((t) => /^PRECO UNIT/.test(t.text));
+    if (
+      priceLabel &&
+      (/COM TRIBUTOS/.test(s) ||
+        near.some((r) =>
+          r.parts.some(
+            (t) =>
+              /COM TRIBUTOS/.test(t.text) && Math.abs(t.x - priceLabel.x) < 20,
+          ),
+        ))
+    )
+      priceX = priceLabel.x;
     if (/HISTORICO (?:DE )?CONSUMO/.test(s)) inHistory = true;
     if (/MEDICAO|ITENS DA FATURA|TOTAL A PAGAR/.test(s)) inHistory = false;
     const history = p.find((t) => /^CONSUMO *\/ *KWH/.test(t.text));
@@ -668,6 +690,35 @@ export async function readLayout(
       (fields?.length === 1 && !/KWH/.test(text) ? fields[0] : undefined);
     if (v) {
       const value = cents(v);
+      if (/^ENERGIA CONSUMIDA FATURADA (TE|TUSD)\b/.test(text)) {
+        const i = main.findIndex((t) => t.text === "KWH"),
+          rate = main[i + 2];
+        if (
+          i < 0 ||
+          priceX == null ||
+          !col ||
+          value <= 0 ||
+          !rate ||
+          Math.abs(rate.x - priceX) > 23 ||
+          !/^\d{1,2},\d{2,9}$/.test(rate.text) ||
+          !/^\d+(?:[.,]\d+)?$/.test(main[i + 1].text)
+        )
+          blocked = true;
+        else {
+          const entry = {
+            q: meterNumber(main[i + 1].text),
+            rate: rate.text.replace(",", "."),
+            value,
+          };
+          if (
+            rates.has(k) &&
+            JSON.stringify(rates.get(k)) !== JSON.stringify(entry)
+          )
+            blocked = true;
+          rates.set(k, entry);
+          source("price-" + k, rate);
+        }
+      }
       if ((k === "energy" || k === "grid") && /\b(?:TE|TUSD)\b/.test(text)) {
         const fingerprint =
           text.split(/\bKWH\b/)[0] +
@@ -733,6 +784,31 @@ export async function readLayout(
       grid: solarCredits.grid,
     };
     evidence.solarCredits = { status: "calculado" };
+  }
+  const te = rates.get("energy"),
+    tu = rates.get("grid");
+  if (
+    !blocked &&
+    te &&
+    tu &&
+    te.q === tu.q &&
+    data.start &&
+    data.end &&
+    data.consumed != null &&
+    data.injected != null &&
+    meterValues.has("consumed") &&
+    meterValues.has("injected")
+  ) {
+    data.prices = {
+      source: "billed-taxed-v1",
+      start: data.start,
+      end: data.end,
+      quantity: te.q,
+      energy: te.rate,
+      grid: tu.rate,
+      energyValue: te.value,
+      gridValue: tu.value,
+    };
   }
   data.charges = charges;
   for (const [k, v] of Object.entries(data)) {
