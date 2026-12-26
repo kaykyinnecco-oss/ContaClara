@@ -394,7 +394,18 @@ export default function Workspace() {
                 <FileUp />
                 Escolher outra fatura
               </button>
-              <button className="link" onClick={() => window.print()}>
+              <button
+                className="link"
+                onClick={async () => {
+                  const logo =
+                    document.querySelector<HTMLImageElement>(".print img");
+                  await Promise.all([
+                    document.fonts.ready,
+                    logo?.decode().catch(() => undefined),
+                  ]);
+                  window.print();
+                }}
+              >
                 <Printer />
                 Imprimir relatório ou salvar PDF
               </button>

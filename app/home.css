@@ -1085,3 +1085,70 @@ footer nav {
     padding-top: 20px;
   }
 }
+@media (min-width: 801px) {
+  .hero .sky {
+    object-position: right center;
+  }
+  .hero:before {
+    background:
+      linear-gradient(#061b4899, transparent 22%),
+      linear-gradient(90deg, #051b48fa, #051b48bc 35%, transparent 66%);
+  }
+  .hero .showcase {
+    width: clamp(166px, 16vw, 245px);
+    margin-right: 40%;
+  }
+  .hero .pitch {
+    width: 48%;
+  }
+  .hero h1 {
+    font-size: min(4.4vw, 4.1rem);
+  }
+}
+@media (max-width: 800px) {
+  .hero .stage {
+    padding: 1rem 0 1.6rem;
+  }
+  .hero h1 {
+    font-size: clamp(1.9rem, 9.4vw, 2.5rem);
+    text-wrap: balance;
+  }
+  .hero .pitch {
+    padding-bottom: 0.6rem;
+  }
+  .hero .pitch p {
+    margin: 1rem auto;
+  }
+  .hero .sky {
+    height: min(70vw, 360px) !important;
+    object-position: right center;
+    mask-image: linear-gradient(transparent, #000 24%);
+  }
+  .hero .showcase {
+    width: min(34vw, 160px);
+    margin-right: auto;
+    margin-left: 0;
+  }
+  .home .signin,
+  .home button,
+  .home summary,
+  .home footer a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .home {
+    overflow-wrap: anywhere;
+  }
+}
+@media (min-width: 801px) and (max-width: 1150px) {
+  .hero .stage {
+    padding-block: 12px 30px;
+  }
+  .hero .pitch p {
+    font-size: 1.08rem;
+    margin-block: 16px;
+  }
+  .hero .sky {
+    object-position: 80% center;
+  }
+}

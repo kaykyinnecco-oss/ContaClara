@@ -60,7 +60,7 @@ test("GD separa abonos, tarifas e consumo, sem repetir créditos nem confundir i
     const copy = describe(presented(bill));
     assert.equal(
       copy.summary,
-      "Sua conta ficou R$ 165,00 mais barata com os créditos solares. Dos 400 kWh que você usou da rede, os créditos cobriram 150 kWh. Os outros 250 kWh foram cobrados.",
+      "Sua conta ficou R$ 165,00 mais barata com os créditos solares. Neste mês, sua casa usou 400 kWh da rede. Seus créditos solares cobriram 150 kWh. Os outros 250 kWh foram cobrados.",
     );
     assert.doesNotMatch(copy.text, /555,00|Fio B|mínima/);
   }
@@ -188,4 +188,34 @@ test("ciclo sem sobreposição, saldos explícitos, cobertura e perfil", () => {
   const a = presented(bill, explain(bill, undefined, rule));
   assert.equal(a.savings?.saved, 40700);
   assert.equal(discount(bill), 4534);
+});
+
+test("cobertura separa uso comprovado, saldo e compensação remota", () => {
+  const bill = {
+    consumed: 420,
+    offset: 260,
+    injected: 180,
+    before: 100,
+    used: 80,
+    balance: 20,
+    solarCredits: { energy: 11700, grid: 18720 },
+    charges: { energy: 7200, grid: 21180, light: 3990 },
+    total: 32370,
+    taxes: { icms: 11304, pis: 137, cofins: 632 },
+  };
+  const copy = describe(presented(bill));
+  assert.equal(copy.percent, "61,9%");
+  assert.match(copy.origin, /180 kWh.*80 kWh vieram/);
+  assert.match(copy.text, /160 kWh que os créditos não cobriram/);
+  assert.equal(discount(bill), 30420);
+  assert.equal(taxTotal(bill), 12073);
+  for (const changes of [
+    { used: undefined },
+    { used: 79 },
+    { before: 30 },
+    { profile: "shared" as const },
+    { offset: undefined },
+    { consumed: 0 },
+  ])
+    assert.equal(describe(presented({ ...bill, ...changes })).origin, "");
 });

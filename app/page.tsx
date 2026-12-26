@@ -34,7 +34,7 @@ export default function Home() {
       <section className="hero">
         <Image
           className="sky"
-          src="/amanhecer.webp"
+          src="/lagoa-solar.webp"
           alt=""
           fill
           unoptimized

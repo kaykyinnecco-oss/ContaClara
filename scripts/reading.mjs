@@ -6,15 +6,13 @@ async function partialPDF(lines) {
   const pdf = await PDFDocument.create(),
     page = pdf.addPage();
   lines.forEach((l, i) =>
-    l
-      .split("|")
-      .forEach((part, j) =>
-        page.drawText(part, {
-          x: [55, 270, 320, 382, 510][j],
-          y: 770 - 24 * i,
-          size: 10,
-        }),
-      ),
+    l.split("|").forEach((part, j) =>
+      page.drawText(part, {
+        x: [55, 270, 320, 382, 510][j],
+        y: 770 - 24 * i,
+        size: 10,
+      }),
+    ),
   );
   return {
     name: "fatura.pdf",
@@ -55,8 +53,10 @@ export async function regression(browser, origin, secret) {
         });
       };
       const widths = async (step) => {
-        for (const width of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
-          await p.setViewportSize({ width, height: 850 });
+        for (const width of [
+          320, 360, 375, 390, 412, 430, 768, 1024, 1440, 1920,
+        ]) {
+          await p.setViewportSize({ width, height: width === 320 ? 568 : 850 });
           for (const scale of [100, 200]) {
             const delta = await p.evaluate((scale) => {
               document.documentElement.style.fontSize = scale + "%";
@@ -157,7 +157,7 @@ export async function regression(browser, origin, secret) {
       assert.equal(await p.locator(".review,.question").count(), 0);
       assert.match(
         await p.locator(".reading").innerText(),
-        /250\s+kWh sem cobertura/,
+        /250\s+kWh que os créditos não cobriram/,
       );
       await widths("desconto");
       await shot("solar");
@@ -243,7 +243,7 @@ export async function regression(browser, origin, secret) {
           /80\s+kWh foram cobrados/,
         );
         await click("Como chegamos a esse valor?");
-        assert.match(await p.locator(".monthly").innerText(), /73,33%/);
+        assert.match(await p.locator(".monthly").innerText(), /73,3%/);
         await click("Como chegamos a esse valor?");
         if (!i) {
           await widths("resumo");
@@ -367,7 +367,7 @@ export async function regression(browser, origin, secret) {
       console.log(
         "OK",
         engine.browserType().name(),
-        "8 larguras, 100 e 200%, correção, resumo, geração, repetição",
+        "10 larguras, 100 e 200%, correção, resumo, geração, repetição",
       );
     }
   } finally {

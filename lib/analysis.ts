@@ -83,16 +83,9 @@ export function taxTotal(b: Reading) {
   if (t && t.icms != null && t.pis != null && t.cofins != null)
     return t.icms + t.pis + t.cofins;
 }
-function monthly(b: Reading) {
-  const c = coverage(b),
-    saved = discount(b);
+function network(b: Reading) {
+  const c = coverage(b);
   const lines: string[] = [];
-  if (saved != null)
-    lines.push(
-      "Sua conta ficou " +
-        money(saved) +
-        " mais barata com os créditos solares.",
-    );
   if (b.consumed === 0)
     lines.push(
       "O consumo medido da rede foi de 0 kWh. Outras cobranças podem permanecer.",
@@ -111,9 +104,9 @@ function monthly(b: Reading) {
     );
   else if (c)
     lines.push(
-      "Dos " +
+      "Neste mês, sua casa usou " +
         num(b.consumed!) +
-        " kWh que você usou da rede, os créditos cobriram " +
+        " kWh da rede. Seus créditos solares cobriram " +
         num(b.offset!) +
         " kWh. Os outros " +
         num(c.rest) +
@@ -145,10 +138,36 @@ export function describe(a: Analysis) {
     .filter(Boolean)
     .join(" · ");
   const total = b.total == null ? "" : "Fatura de " + money(b.total) + ".";
-  const summary = monthly(b);
+  const saved = discount(b);
+  const headline =
+    saved == null
+      ? ""
+      : "Sua conta ficou " +
+        money(saved) +
+        " mais barata com os créditos solares.";
+  const usage = network(b);
+  const percent = c ? num(Math.round(c.percent * 10) / 10) + "%" : "";
+  const origin =
+    c &&
+    b.profile !== "shared" &&
+    b.used != null &&
+    b.used > 0 &&
+    b.injected != null &&
+    b.injected > 0 &&
+    (b.before == null || b.before >= b.used) &&
+    Math.abs(b.used + b.injected - b.offset!) < 1e-6
+      ? "Dos " +
+        num(b.offset!) +
+        " kWh que você usou em créditos, " +
+        num(b.injected) +
+        " kWh vieram da energia enviada à rede neste mês e " +
+        num(b.used) +
+        " kWh vieram de créditos que você já tinha."
+      : "";
+  const summary = [headline, usage, origin].filter(Boolean).join(" ");
   const shareDetails = [
-    c ? num(c.percent) + "% da energia da rede compensada." : "",
-    b.injected != null
+    c ? percent + " da energia da rede compensada." : "",
+    !origin && b.injected != null
       ? "Energia enviada à rede de " + num(b.injected) + " kWh."
       : "",
     taxTotal(b) != null
@@ -172,8 +191,27 @@ export function describe(a: Analysis) {
   const why = parts.length
     ? ["A conta inclui " + new Intl.ListFormat("pt-BR").format(parts) + "."]
     : [];
-  if (why.length && c && c.rest > 0 && b.offset! > 0)
-    why.unshift("Os créditos cobriram parte do consumo.");
+  const simple =
+    c &&
+    c.rest > 0 &&
+    saved != null &&
+    b.charges?.light &&
+    b.charges.grid &&
+    b.charges.energy &&
+    !Object.entries(b.charges).some(
+      ([k, v]) => v && !["energy", "grid", "light"].includes(k),
+    );
+  const intro =
+    simple &&
+    b.charges!.grid! >
+      Math.round(
+        ((b.charges!.grid! + b.solarCredits!.grid) * c.rest) / b.consumed!,
+      )
+      ? "Além dos " +
+        num(c.rest) +
+        " kWh que os créditos não cobriram, ficou uma parte do custo de uso da rede e a iluminação pública."
+      : "";
+  if (intro) why.unshift(intro);
   const rest = b.charges?.pending;
   if (rest && known.length)
     why.push(
@@ -219,6 +257,12 @@ export function describe(a: Analysis) {
       : "";
   return {
     title,
+    headline,
+    usage,
+    origin,
+    percent,
+    intro,
+    estimate,
     summary,
     why: why.join(" "),
     comparison,

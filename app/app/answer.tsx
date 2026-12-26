@@ -1,4 +1,5 @@
 "use client";
+import Report from "./report";
 import { useState, useRef, useEffect } from "react";
 import {
   Volume2,
@@ -562,10 +563,10 @@ export default function Answer(props: Props) {
       {credit != null && b.solarCredits && (
         <>
           <p className="pair">
-            Desconto na energia<b>{money(b.solarCredits.energy)}</b>
+            Desconto na energia (TE)<b>{money(b.solarCredits.energy)}</b>
           </p>
           <p className="pair">
-            Desconto no uso da rede<b>{money(b.solarCredits.grid)}</b>
+            Desconto no uso da rede (TUSD)<b>{money(b.solarCredits.grid)}</b>
           </p>
           <p className="pair">
             <strong>Créditos aplicados</strong>
@@ -576,16 +577,21 @@ export default function Answer(props: Props) {
       )}
       {c && (
         <>
+          <h3>Quanto do consumo da rede seus créditos cobriram?</h3>
+          <strong className="sharePercent">{copy.percent}</strong>
           <div className="coverage" aria-hidden="true">
             <div style={{ transform: "scaleX(" + c.percent / 100 + ")" }} />
           </div>
-          <p className="pair">
-            Consumo da rede coberto<b>{num(c.percent)}%</b>
-          </p>
-          <small>
-            {num(b.offset!)} kWh compensados de {num(b.consumed!)} kWh da rede.
-            Restaram {num(c.rest)} kWh sem compensação.
-          </small>
+          {copy.headline && <p>{copy.usage.replaceAll(" kWh", "\u00a0kWh")}</p>}
+          {copy.origin && <p>{copy.origin.replaceAll(" kWh", "\u00a0kWh")}</p>}
+          <details>
+            <summary>Isso é só o que usei à noite?</summary>
+            <p>
+              {b.profile === "local"
+                ? "Sua casa usa energia da rede à noite e também de dia, quando as placas produzem menos do que você precisa. A energia que você usa direto das placas fica fora dessa medição."
+                : "Você pode usar energia da rede de dia e à noite. Esse valor não separa os horários."}
+            </p>
+          </details>
         </>
       )}
       {b.gd && b.gd !== "unknown" && (
@@ -593,7 +599,7 @@ export default function Answer(props: Props) {
           Geração distribuída<b>GD {b.gd}</b>
         </p>
       )}
-      {b.injected != null && (
+      {!copy.origin && b.injected != null && (
         <p className="pair">
           Energia enviada à rede<b>{num(b.injected)} kWh</b>
         </p>
@@ -640,10 +646,7 @@ export default function Answer(props: Props) {
         <section className="card answer monthly">
           <h2>Resumo do mês</h2>
           <p>
-            {(credit != null && c && c.rest > 0
-              ? copy.summary.split(" Dos ")[0]
-              : copy.summary
-            )
+            {(c ? copy.headline || copy.usage : copy.summary)
               .split(/(R\$ [\d.,]+\d|[\d.,]+ kWh)/g)
               .map((part, i) =>
                 i % 2 ? (
@@ -657,7 +660,9 @@ export default function Answer(props: Props) {
             <details className="paperOnlyScreen">
               <summary>
                 {credit != null
-                  ? "De onde vêm os " + money(credit) + " de desconto?"
+                  ? "De onde vêm os " +
+                    money(credit).replace(" ", "\u00a0") +
+                    " de desconto?"
                   : "Como chegamos a esse valor?"}
               </summary>
               {detailValues}
@@ -723,20 +728,12 @@ export default function Answer(props: Props) {
               ? "Por que ainda paguei?"
               : "Cobranças identificadas"}
           </h2>
-          {credit != null &&
-          c &&
-          c.rest > 0 &&
-          b.total != null &&
-          b.charges?.light != null &&
-          !Object.entries(b.charges).some(
-            ([k, v]) => v && !["energy", "grid", "light"].includes(k),
-          ) ? (
+          {copy.intro &&
+          b.charges &&
+          b.charges.light != null &&
+          b.total != null ? (
             <>
-              <p>
-                Dos {num(b.consumed!)} kWh que você usou da rede, os créditos
-                cobriram {num(b.offset!)}. Restaram {num(c.rest)} kWh sem
-                cobertura.
-              </p>
+              <p>{copy.intro.replaceAll(" kWh", "\u00a0kWh")}</p>
               <p className="pair">
                 Energia após os descontos<b>{money(b.charges.energy!)}</b>
               </p>
@@ -1050,15 +1047,7 @@ export default function Answer(props: Props) {
           </details>
         )}
       </div>
-      <aside className="print">
-        {b.profile && b.profile !== "local" && <p>{unavailable}</p>}
-        <h2>Relatório mensal</h2>
-        {detailValues}
-        <Charges bill={b} />
-        {measurements({ ...b, injected: undefined })}
-        <Numbers data={a} />
-        {a.savings && a.memory?.steps.map((v, i) => <small key={i}>{v}</small>)}
-      </aside>
+      <Report data={a} />
     </div>
   );
 }

@@ -224,8 +224,8 @@ dialog {
 .auth {
   min-height: 100svh;
   background:
-    linear-gradient(#071f50de, #0a204957),
-    url(/amanhecer.webp) center/cover;
+    linear-gradient(110deg, #061b48d9, #061b4822 75%),
+    url(/lagoa-solar.webp) right/cover;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -601,41 +601,7 @@ dialog[open],
 .print {
   display: none;
 }
-@media print {
-  body,
-  .amount,
-  .answer {
-    background: white;
-    color: #0b2049;
-    font-size: 11pt;
-  }
-  .workspace {
-    max-width: 100%;
-  }
-  .workspace button,
-  .rows,
-  .bottom,
-  .listen {
-    display: none;
-  }
-  .amount,
-  .answer {
-    padding: 10px;
-    box-shadow: none;
-  }
-  .amount strong,
-  .amount small {
-    color: #0b2049;
-    background: none;
-  }
-  .print {
-    display: grid;
-    gap: 8px;
-  }
-  .print .pair {
-    border-bottom: 1px solid #ddd;
-  }
-}
+
 .order {
   background: #f4f8ff;
   border-radius: 14px;
@@ -848,14 +814,7 @@ dialog .history small {
     font-size: 1.65rem;
   }
 }
-@media print {
-  .workspace .secondary,
-  .workspace .link,
-  .workspace .help,
-  .workspace .bottom {
-    display: none !important;
-  }
-}
+
 .upload h1,
 .auth h1 {
   text-wrap: balance;
@@ -875,13 +834,7 @@ dialog .history small {
     padding-inline: 12px;
   }
 }
-@media print {
-  .amount,
-  .answer,
-  .print .pair {
-    break-inside: avoid;
-  }
-}
+
 .auth .card {
   box-shadow: 0 20px 56px #04153740;
   border-color: #d3e2f7;
@@ -926,48 +879,7 @@ dialog .history small {
 .workspace .print small {
   line-height: 1.35;
 }
-@media print {
-  .workspace .amount strong,
-  .workspace .amount span {
-    text-shadow: none;
-  }
-  .workspace .content {
-    gap: 9px;
-  }
-  .workspace .print {
-    gap: 5px;
-  }
-  .workspace .print .pair {
-    font-variant-numeric: tabular-nums;
-  }
-  .workspace .print h2 {
-    font-size: 14pt;
-  }
-  .workspace .print small {
-    font-size: 9.5pt;
-  }
-}
-@media print {
-  .printEstimate {
-    break-inside: avoid;
-    border: 1px solid #a7c2de;
-    border-left: 4px solid #164e99;
-    border-radius: 8px;
-    padding: 7px 12px;
-    margin-block: 4px;
-  }
-  .workspace .printEstimate .pair {
-    border-bottom: 0;
-  }
-  .printEstimate .pair:last-child {
-    font-weight: 750;
-    color: #07594b;
-  }
-  .workspace .print h3 {
-    font-size: 11pt;
-    break-after: avoid;
-  }
-}
+
 .reading .amount h1 {
   font-size: 1.08rem;
   font-weight: 600;
@@ -1089,43 +1001,7 @@ dialog .history small {
 .reading .amount {
   animation: enter 0.48s cubic-bezier(0.16, 0.85, 0.29, 1) both;
 }
-@media print {
-  .workspace .paperOnlyScreen,
-  .workspace .listen,
-  .workspace .notice,
-  .workspace [role="alert"] {
-    display: none !important;
-  }
-  .reading .answer,
-  .reading .amount {
-    animation: none !important;
-    padding: 8px !important;
-    box-shadow: none !important;
-  }
-  .reading .amount strong {
-    font-size: 18pt;
-  }
-  .reading .answer h2 {
-    font-size: 12pt;
-  }
-  .reading .answer p {
-    font-size: 10.5pt;
-  }
-  .reading.stack,
-  .reading .physical {
-    gap: 6px;
-  }
-  .reading .print .saved {
-    padding: 0;
-    background: transparent;
-  }
-  .reading .print .saved strong {
-    font-size: 12pt;
-  }
-  .reading .print .physical {
-    break-inside: avoid;
-  }
-}
+
 .reading .detailList .pair .link {
   width: auto;
   flex: 1 1 auto;
@@ -1150,11 +1026,7 @@ dialog .history small {
 .reading .answer p {
   overflow-wrap: anywhere;
 }
-@media print {
-  .reading .coverage {
-    display: none;
-  }
-}
+
 @media (prefers-reduced-motion: reduce) {
   .reading .answer,
   .reading .amount {
@@ -1240,14 +1112,7 @@ dialog .history small {
   color: #365178;
   font-size: 1rem;
 }
-@media print {
-  .reading .monthly::before {
-    display: none;
-  }
-  .reading .monthly > p {
-    font-size: 11pt;
-  }
-}
+
 .reading .sourceList details:not([open]) > summary:after {
   content: "+";
 }
@@ -1319,12 +1184,6 @@ dialog .history small {
 .reading .printEstimate p {
   margin-block: 12px;
 }
-@media print {
-  .reading p,
-  .reading small {
-    font-size: 10pt;
-  }
-}
 
 .reading .answer:not(.monthly) .pair {
   display: grid;
@@ -1356,5 +1215,294 @@ dialog .history small {
 @media (max-width: 22rem) {
   .reading .printEstimate .pair {
     display: flex;
+  }
+}
+.reading .monthly .sharePercent {
+  display: block;
+  font-size: 1.9rem;
+  line-height: 1.35;
+}
+.reading .monthly .pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid #dae5f6;
+}
+.reading .monthly .pair b {
+  white-space: nowrap;
+  text-align: right;
+}
+.reading .monthly details p {
+  margin-block: 0.8rem;
+}
+@media screen and (max-width: 50rem) {
+  .auth {
+    background: #092653;
+    position: relative;
+    padding: clamp(8rem, 45vw, 15rem) 1rem 2rem;
+    justify-content: flex-start;
+    gap: 1rem;
+  }
+  .auth:before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: clamp(10rem, 56vw, 18rem);
+    background:
+      linear-gradient(transparent 68%, #092653),
+      url(/lagoa-solar.webp) right 44% / max(145%, 20rem) auto no-repeat;
+  }
+  .auth > .brand {
+    position: relative;
+  }
+  .auth input,
+  .workspace input,
+  .workspace select {
+    font-size: 1rem;
+    scroll-margin-block: 5rem;
+  }
+  .workspace .card,
+  .workspace .amount {
+    padding: 1rem;
+  }
+  .workspace .stack {
+    gap: 0.88rem;
+  }
+  .workspace h2 {
+    font-size: 1.2rem;
+  }
+  .workspace :is(button, summary),
+  .auth button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .workspace,
+  .auth {
+    overflow-wrap: anywhere;
+  }
+  .workspace .pair b {
+    margin-left: auto;
+  }
+  .workspace .amount h1 {
+    font-size: 1.15rem;
+  }
+  .workspace .amount > strong {
+    font-size: clamp(1.65rem, 8vw, 2rem);
+  }
+}
+@media screen and (max-width: 22rem) {
+  .reading .monthly .pair {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+  @bottom-right {
+    content: counter(page) " de " counter(pages);
+    font: 9pt sans-serif;
+    color: #092653;
+  }
+}
+@media print {
+  body:has(.report) :is(.workspace, .content, .reading),
+  body:has(.report) {
+    display: block;
+    max-width: none;
+    width: auto;
+    padding: 0;
+    margin: 0;
+    background: white;
+  }
+  body:has(.report) > :not(:has(.report), .workspace),
+  .workspace:has(.report) > :not(.content),
+  .content:has(.report) > :not(.reading),
+  .reading > :not(.report) {
+    display: none !important;
+  }
+  .workspace .reading .report {
+    display: block;
+    color: #092653;
+    font-size: 11pt;
+    line-height: 1.34;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .report > * {
+    margin-bottom: 4mm;
+    break-inside: avoid;
+  }
+  .report .mast,
+  .report .period,
+  .report .ledger,
+  .report .ratio,
+  .report .origin {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2mm;
+  }
+  .report .mast {
+    font-size: 18pt;
+    font-weight: 800;
+    padding-bottom: 3mm;
+    border-bottom: 1px solid #abc7ee;
+  }
+  .report .mast span {
+    margin-left: auto;
+    font-size: 10pt;
+    text-transform: uppercase;
+  }
+  .report .period > b,
+  .report .ratio b {
+    font-size: 22pt;
+  }
+  .report .period div {
+    text-align: right;
+  }
+  .report .twins,
+  .report .balances {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3mm;
+  }
+  .report .twins > div,
+  .report .balances > div,
+  .report .taxes,
+  .report .origin {
+    border: 1px solid #bdd4ed;
+    border-radius: 4mm;
+    padding: 4mm;
+  }
+  .report .pay,
+  .report .rebate {
+    position: relative;
+    isolation: isolate;
+    font-weight: 600;
+    overflow: hidden;
+  }
+  .report .pay {
+    background: #092653;
+    color: white;
+  }
+  .report .rebate,
+  .report .balances > div:nth-child(3) {
+    background: #ffcb29;
+  }
+  .report .twins svg {
+    vertical-align: middle;
+  }
+  .report .twins svg:last-child {
+    position: absolute;
+    bottom: -2mm;
+    right: -1mm;
+    width: 24%;
+    height: auto;
+    color: #edaa10;
+    z-index: -1;
+  }
+  .report .twins strong {
+    display: block;
+    font-size: 25pt;
+    margin: 2mm 0 3mm;
+  }
+  .report .pay strong {
+    color: #ffcb29;
+  }
+  .report .ratio,
+  .report h2 {
+    font-weight: 800;
+    font-size: 14pt;
+  }
+  .report .ratio b {
+    color: #1558b3;
+  }
+  .report .meter {
+    height: 3.5mm;
+    border-radius: 2mm;
+    background: #dce8fa;
+    overflow: hidden;
+    margin: 1mm 0 3mm;
+  }
+  .report .meter div {
+    background: #1558b3;
+    height: 100%;
+  }
+  .report .origin {
+    background: #fff6d9;
+    border-color: #ffcb29;
+    margin-top: 3mm;
+    justify-content: start;
+  }
+  .report .origin svg {
+    flex: none;
+    fill: #ffcb29;
+  }
+  .report .ledger {
+    padding-block: 1.7mm;
+    border-top: 1px solid #dae6f8;
+  }
+  .report .ledger b {
+    white-space: nowrap;
+  }
+  .report .twins .ledger:last-child,
+  .report .taxes > .ledger {
+    font-weight: 800;
+    color: #1558b3;
+  }
+  .report .taxes {
+    background: #edf5ff;
+    padding-block: 2mm;
+  }
+  .report .taxes > .ledger {
+    border: 0;
+  }
+  .report .taxes > div:last-child {
+    display: flex;
+    gap: 5mm;
+  }
+  .report .taxes > div:last-child > div {
+    flex: 1;
+  }
+  .report h2 {
+    margin: 0 0 2mm;
+  }
+  .report .balances {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2mm;
+  }
+  .report .balances > div {
+    text-align: center;
+    font-size: 10pt;
+    padding: 3mm 1mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .report .balances b {
+    display: block;
+    margin-top: 2mm;
+    font-size: 13pt;
+  }
+  .report .calculation {
+    break-inside: avoid;
+  }
+  .report .calculation p {
+    break-inside: avoid;
+    margin: 3mm 0;
+  }
+  .report .endMark {
+    border-top: 1px solid #bdd4ed;
+    padding-top: 3mm;
+    break-before: avoid;
+    margin: 0;
+  }
+}
+@media screen and (min-width: 801px) {
+  .auth {
+    padding-right: 44%;
   }
 }
