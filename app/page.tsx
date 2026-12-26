@@ -1,3 +1,4 @@
+import { salesEnabled } from "@/lib/payments";
 import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
@@ -65,7 +66,7 @@ async function PlanComparison() {
   if (!prices) return null;
   const { monthly, annual } = prices;
   return (
-    <div className="cycles">
+    <div className="cycles" data-sales={salesEnabled ? "open" : "closed"}>
       <article data-cycle={annual.id}>
         <div className="cycleTitle">
           <h3>
@@ -89,6 +90,11 @@ async function PlanComparison() {
         <p className="cycleTotal">
           Uma cobrança de <strong>{money(annual.cycleCents)}</strong> por ano.
         </p>
+        {salesEnabled && (
+          <Link className="btn choose" href={"/entrar?plano=" + annual.id}>
+            Escolher anual
+          </Link>
+        )}
       </article>
       <article data-cycle={monthly.id}>
         <div className="cycleTitle">
@@ -109,6 +115,14 @@ async function PlanComparison() {
           Em 12 meses, você paga{" "}
           <strong>{money(monthly.cycleCents * 12)}</strong>.
         </p>
+        {salesEnabled && (
+          <Link
+            className="secondary choose"
+            href={"/entrar?plano=" + monthly.id}
+          >
+            Escolher mensal
+          </Link>
+        )}
       </article>
     </div>
   );

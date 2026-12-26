@@ -1,3 +1,4 @@
+import { salesEnabled, cycleId } from "@/lib/payments";
 import { Brand } from "@/components/common";
 import Login from "./login";
 import { account } from "@/lib/backend";
@@ -16,7 +17,10 @@ export default async function Page({
     redirect(origin + "/entrar" + (q.recuperar === "1" ? "?recuperar=1" : ""));
   const user = await account(true);
   if (!q.nova && user?.paid && !q.erro && !q.recuperar) redirect("/app");
-  const change = q.nova === "1" && !!user?.paid;
+  const cycle = salesEnabled ? cycleId(q.plano) : undefined;
+  if (!q.nova && !q.erro && !q.recuperar && user && salesEnabled)
+    redirect("/assinatura" + (cycle ? "?plano=" + cycle : ""));
+  const change = q.nova === "1" && !!user && (user.paid || salesEnabled);
   const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
@@ -26,7 +30,9 @@ export default async function Page({
           change ? "change" : q.recuperar === "1" || error ? "reset" : "login"
         }
         error={error}
-        restricted={!!q.restrito || (!!user && !user.paid)}
+        cycle={cycle}
+        signup={salesEnabled}
+        restricted={!salesEnabled && (!!q.restrito || (!!user && !user.paid))}
       />
     </main>
   );

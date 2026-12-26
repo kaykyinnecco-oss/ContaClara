@@ -1,5 +1,5 @@
 import { limited } from "@/lib/access";
-import { salesEnabled } from "@/lib/payments";
+import { salesEnabled, cycleId } from "@/lib/payments";
 import { siteOrigin } from "@/lib/auth-origin";
 import { account, backend } from "@/lib/backend";
 import { cookies } from "next/headers";
@@ -9,6 +9,7 @@ const form = z.object({
   email: z.string().max(254),
   password: z.string().max(256),
   remember: z.boolean(),
+  cycle: z.enum(["solar-annual", "solar-monthly"]).optional(),
 });
 export async function POST(req: Request) {
   const origin = siteOrigin(req.headers.get("host"));
@@ -47,7 +48,8 @@ export async function POST(req: Request) {
   if (mode === "change") {
     const current = await account();
     if (
-      !current?.paid ||
+      !current ||
+      (!current.paid && !salesEnabled) ||
       password.length < 8 ||
       (await db.auth.updateUser({ password })).error
     )
@@ -75,11 +77,21 @@ export async function POST(req: Request) {
           ? "Confirme o e-mail antes de entrar."
           : "E-mail ou senha incorretos. Confira também se o cadastro foi confirmado.",
       );
-    if (!(await account())?.paid) {
+    const customer = await account();
+    if (!customer || (!customer.paid && !salesEnabled)) {
       await db.auth.signOut({ scope: "local" });
       return invalid("E-mail ou senha incorretos ou acesso não autorizado.");
     }
   } else {
+    const selected = cycleId(result.data.cycle);
+    if (mode === "signup" && selected)
+      jar.set("cc-cycle", selected, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 3600,
+      });
     if (mode === "signup" && password.length < 8)
       return invalid("Use 8 caracteres ou mais.");
     const { error } =

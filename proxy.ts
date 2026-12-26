@@ -30,4 +30,4 @@ export async function proxy(req: NextRequest) {
   await db.auth.getClaims();
   return response;
 }
-export const config = { matcher: ["/app", "/entrar"] };
+export const config = { matcher: ["/app", "/entrar", "/assinatura"] };

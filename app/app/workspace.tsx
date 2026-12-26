@@ -506,6 +506,19 @@ export default function Workspace() {
           )}
           {panel === "Meu acesso" && (
             <>
+              {session?.owner ? (
+                <p>
+                  <strong>Acesso do proprietário</strong>
+                  <br />
+                  Seu acesso não depende de uma assinatura.
+                </p>
+              ) : (
+                !session?.local && (
+                  <Link href="/assinatura" className="secondary">
+                    Plano, pagamentos e renovação <ChevronRight />
+                  </Link>
+                )
+              )}
               <p>Se você compartilha o aparelho, saia ao terminar.</p>
               <button
                 className="secondary"

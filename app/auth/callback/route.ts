@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { salesEnabled, cycleId } from "@/lib/payments";
 import { backend } from "@/lib/backend";
 import { redirect } from "next/navigation";
 export async function GET(request: Request) {
@@ -11,5 +13,10 @@ export async function GET(request: Request) {
     (await db.auth.exchangeCodeForSession(code)).error
   )
     redirect("/entrar?erro=1");
+  const jar = await cookies();
+  const cycle = cycleId(jar.get("cc-cycle")?.value);
+  jar.delete("cc-cycle");
+  if (salesEnabled && cycle && !q.has("recuperar"))
+    redirect("/assinatura?plano=" + cycle);
   redirect(q.get("recuperar") === "1" ? "/entrar?nova=1" : "/app");
 }

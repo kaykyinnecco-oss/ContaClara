@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { family, rule } from "./family";
 import { explain, estimate, schema } from "../lib/bill";
 import { decimal, parse, rows } from "../lib/reader";
-import { webhook } from "../lib/payments";
+import { validSignature } from "../lib/mercado";
 const [oct, nov, dec] = family;
 test("três ciclos, créditos e totais em centavos", () => {
   let balance = 0;
@@ -90,13 +90,6 @@ test("tabela NF3e e colunas tributárias, sem somar imposto duas vezes", async (
   await assert.rejects(parse([], "local"), /digitalizado/);
   await assert.rejects(parse(["Outra conta"], "local"), /residencial/);
 });
-test("sem gateway não processa eventos", async () => {
-  await assert.rejects(
-    webhook(new Uint8Array(), new Headers(), {
-      applyOnce: async () => {
-        throw Error();
-      },
-    }),
-    /desativada/,
-  );
+test("sem gateway não processa eventos", () => {
+  assert.equal(validSignature(new Headers(), "1", ""), false);
 });

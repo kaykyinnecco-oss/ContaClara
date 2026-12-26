@@ -13,10 +13,14 @@ export default function Login({
   initial,
   error,
   restricted,
+  cycle,
+  signup,
 }: {
   initial: Mode;
   error: boolean;
   restricted: boolean;
+  cycle?: string;
+  signup: boolean;
 }) {
   const [mode, setMode] = useState(initial),
     [show, toggle] = useState(false),
@@ -50,6 +54,7 @@ export default function Login({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
+          cycle,
           email: String(f.get("email") || "").trim(),
           password: f.get("password") || "",
           remember: f.has("remember"),
@@ -60,7 +65,7 @@ export default function Login({
         return;
       }
       if (mode === "login" || mode === "change") {
-        location.replace("/app");
+        location.replace(cycle ? "/assinatura?plano=" + cycle : "/app");
         return;
       }
       setSent(true);
@@ -84,6 +89,20 @@ export default function Login({
         <>
           {mode === "login" && (
             <p>Consulte suas faturas e acompanhe sua economia.</p>
+          )}
+          {cycle && (mode === "login" || mode === "signup") && (
+            <p>
+              <strong>
+                Plano {cycle === "solar-annual" ? "anual" : "mensal"}
+              </strong>{" "}
+              · Você confirma o valor antes do pagamento.
+            </p>
+          )}
+          {mode === "signup" && (
+            <p>
+              Use seu e-mail e crie uma senha de pelo menos 8 caracteres.
+              Enviaremos um link para confirmar sua conta.
+            </p>
           )}
           {mode === "change" && (
             <p>
@@ -172,6 +191,11 @@ export default function Login({
       )}
       {mode === "login" ? (
         <>
+          {signup && (
+            <button className="secondary" onClick={() => change("signup")}>
+              Criar conta
+            </button>
+          )}
           <button className="link" onClick={() => change("reset")}>
             Esqueci minha senha
           </button>

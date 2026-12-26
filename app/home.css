@@ -1394,3 +1394,22 @@ footer nav {
     object-position: 80% center;
   }
 }
+.home #plano .cycles .choose {
+  width: 100%;
+  margin-top: 1rem;
+}
+.home #plano .cycles .secondary.choose {
+  border: 1px solid var(--blue);
+  color: var(--blue);
+}
+@container offer (min-width:41rem) {
+  .home #plano .cycles[data-sales="open"] article {
+    grid-row: span 4;
+  }
+}
+.home #plano .cycles[data-sales="open"] + .planAccess .btn {
+  background: none;
+  box-shadow: none;
+  color: var(--blue);
+  min-height: 44px;
+}

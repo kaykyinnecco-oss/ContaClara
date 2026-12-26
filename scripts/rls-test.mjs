@@ -44,6 +44,53 @@ insert into auth.sessions values ('${sa}','${owner}'), ('${sb}','${other}');`);
       (e) => e.code === "23514",
     );
   }
+  const key = randomUUID() + randomUUID();
+  await db.query(
+    "insert into cc_private.billing_credentials(key_hash) values(sha256(convert_to($1,'UTF8')))",
+    [key],
+  );
+  await db.exec("set role anon");
+  const command = async (action, input) =>
+    (
+      await db.query("select public.billing_command($1,$2::jsonb) as result", [
+        action,
+        JSON.stringify(input),
+      ])
+    ).rows[0].result;
+  await assert.rejects(command("health", {}));
+  await db.exec(
+    "set request.headers='" + JSON.stringify({ "x-cc-billing": key }) + "'",
+  );
+  const choice = { customer: other, cycle: "solar-annual", cents: 11880 };
+  await assert.rejects(command("reserve", { ...choice, cents: 990 }));
+  const order = await command("reserve", choice);
+  assert.ok(order.fresh);
+  assert.equal((await command("reserve", choice)).fresh, false);
+  const event = {
+    ref: order.ref,
+    provider_id: "fixture",
+    state: "authorized",
+    modified: new Date().toISOString(),
+    receipts: [],
+  };
+  assert.equal((await command("sync", event)).paid_until, null);
+  const item = {
+    invoice: "1",
+    payment: "2",
+    modified: event.modified,
+    due: new Date(Date.now() - 3600000).toISOString(),
+    result: "paid",
+  };
+  const paid = { ...event, receipts: [item] };
+  const end = (await command("sync", paid)).paid_until;
+  assert.ok(Date.parse(end) > Date.now() + 360 * 86400000);
+  assert.equal((await command("sync", paid)).paid_until, end);
+  await command("sync", {
+    ...event,
+    receipts: [{ ...item, result: "reversed" }],
+  });
+  assert.equal((await command("sync", paid)).paid_until, null);
+  await db.exec("reset role");
   const login = (sub, session_id) =>
     db.exec(
       `reset role;set role authenticated;set request.jwt.claims='${JSON.stringify({ sub, session_id })}'`,

@@ -30,7 +30,7 @@ const config: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store, must-revalidate" }],
       },
       {
-        source: "/(app|entrar|auth|api)/:path*",
+        source: "/(app|entrar|auth|api|assinatura)/:path*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },
     ];

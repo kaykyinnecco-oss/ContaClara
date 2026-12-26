@@ -72,6 +72,7 @@ export async function account(readOnly = false) {
   return {
     db,
     id: user.id,
+    email: user.email,
     paid: accessAllowed(owner, subscribed),
     local: false,
     owner,
