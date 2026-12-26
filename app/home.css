@@ -633,14 +633,14 @@ footer {
 .offer .plan .btn:hover {
   transform: translateY(-2px);
 }
-.monthly {
+.home .plan .monthly {
   font-size: clamp(2.2rem, 4vw, 3.35rem);
   font-weight: 850;
   letter-spacing: -0.055em;
   line-height: 1.1;
   min-height: 1.1em;
 }
-.monthly span {
+.home .plan .monthly span {
   font-size: 1.12rem;
   font-weight: 500;
   letter-spacing: normal;
@@ -1025,7 +1025,7 @@ footer nav {
 .home .story p b {
   white-space: nowrap;
 }
-.plan .monthly {
+.home .plan .monthly {
   font-variant-numeric: tabular-nums;
 }
 .home .offer .plan li svg {

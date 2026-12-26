@@ -1035,6 +1035,7 @@ dialog .history small {
 }
 .reading .monthly {
   position: relative;
+  container-type: inline-size;
   border-color: #b5d4fb;
   background: linear-gradient(140deg, #ffffff, #f3f8ff);
 }
@@ -1083,6 +1084,7 @@ dialog .history small {
 }
 .reading .monthly summary {
   gap: 8px;
+  padding-block: 0.4rem;
 }
 .reading .monthly .pair {
   margin-block: 9px;
@@ -1217,10 +1219,25 @@ dialog .history small {
     display: flex;
   }
 }
+.reading .monthly .creditCoverageHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1rem;
+}
+.reading .monthly .creditCoverageHeading h3 {
+  flex: 1 1 15rem;
+  min-width: 0;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  letter-spacing: normal;
+}
 .reading .monthly .sharePercent {
-  display: block;
-  font-size: 1.9rem;
+  font-size: 1.25rem;
   line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .reading .monthly .pair {
   display: grid;
@@ -1267,6 +1284,9 @@ dialog .history small {
   .workspace .amount {
     padding: 1rem;
   }
+  .workspace .reading .monthly {
+    padding-inline: min(1rem, 16px);
+  }
   .workspace .stack {
     gap: 0.88rem;
   }
@@ -1292,10 +1312,13 @@ dialog .history small {
     font-size: clamp(1.65rem, 8vw, 2rem);
   }
 }
-@media screen and (max-width: 22rem) {
+@container (max-width: 16rem) {
   .reading .monthly .pair {
-    display: flex;
-    flex-wrap: wrap;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+  .reading .monthly .pair b {
+    white-space: normal;
   }
 }
 @page {

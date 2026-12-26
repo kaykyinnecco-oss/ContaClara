@@ -156,7 +156,7 @@ export default function Report({ data: a }: { data: Analysis }) {
           ))}
         </div>
       </section>
-      {(a.savings || copy.estimate || a.memory?.steps.length) && (
+      {(a.savings || copy.estimate || (a.memory?.steps.length ?? 0) > 0) && (
         <section className="calculation">
           <h2>Economia e memória de cálculo</h2>
           {b.generation != null && (

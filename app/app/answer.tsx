@@ -577,8 +577,10 @@ export default function Answer(props: Props) {
       )}
       {c && (
         <>
-          <h3>Quanto do consumo da rede seus créditos cobriram?</h3>
-          <strong className="sharePercent">{copy.percent}</strong>
+          <div className="creditCoverageHeading">
+            <h3>Quanto do consumo da rede seus créditos cobriram?</h3>
+            <strong className="sharePercent">{copy.percent}</strong>
+          </div>
           <div className="coverage" aria-hidden="true">
             <div style={{ transform: "scaleX(" + c.percent / 100 + ")" }} />
           </div>
@@ -674,7 +676,7 @@ export default function Answer(props: Props) {
                     return (
                       <details key={key}>
                         <summary>
-                          {sources[key]} · pág. {region.page}
+                          {sources[key]} · pág.&nbsp;{region.page}
                         </summary>
                         <b>
                           {key === "total"

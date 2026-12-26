@@ -20,6 +20,28 @@ async function partialPDF(lines) {
     buffer: Buffer.from(await pdf.save()),
   };
 }
+export function solarPDF() {
+  return partialPDF([
+    "Enel Rio",
+    "Classificação B1 Residencial",
+    "Instalação 81231234",
+    "Referência SET/2026",
+    "Período 31/08/2026 a 28/09/2026",
+    "Saldo utilizado no mês: 150.00 kWh. Saldo atualizado: 0 kWh.",
+    "Créditos a Expirar no próximo mês: 0 kWh.",
+    "Energia Ativa Fornecida TE kWh 150 0,500000 75,00",
+    "Energia Ativa Fornecida TUSD kWh 150 0,800000 120,00",
+    "Energia Atv Inj TE GD1 kWh 150 0,500000- 75,00-",
+    "Energia Atv Inj TUSD GD1 kWh 150 0,600000- 90,00-",
+    "Itens|Unid.|Quant.|Preço unit com tributos|Valor (R$)",
+    "Energia Consumida Faturada TE|kWh|250|0,500000|125,00",
+    "Energia Consumida Faturada TUSD|kWh|250|0,800000|200,00",
+    "Iluminação pública 35,00",
+    "Total a pagar R$ 390,00",
+    "ENERGIA ATIVA - KWH HFP 3000.0 3400.0 1.0 400.0",
+    "ENERGIA INJETADA HFP INJ 4000.0 4180.0 1.0 180.0",
+  ]);
+}
 export async function regression(browser, origin, secret) {
   const safari = await webkit.launch();
   try {
@@ -128,28 +150,7 @@ export async function regression(browser, origin, secret) {
         .waitFor();
       assert.equal(await p.locator(".answer").count(), 0);
       await click("Escolher outra fatura");
-      await send(
-        await partialPDF([
-          "Enel Rio",
-          "Classificação B1 Residencial",
-          "Instalação 81231234",
-          "Referência SET/2026",
-          "Período 31/08/2026 a 28/09/2026",
-          "Saldo utilizado no mês: 150.00 kWh. Saldo atualizado: 0 kWh.",
-          "Créditos a Expirar no próximo mês: 0 kWh.",
-          "Energia Ativa Fornecida TE kWh 150 0,500000 75,00",
-          "Energia Ativa Fornecida TUSD kWh 150 0,800000 120,00",
-          "Energia Atv Inj TE GD1 kWh 150 0,500000- 75,00-",
-          "Energia Atv Inj TUSD GD1 kWh 150 0,600000- 90,00-",
-          "Itens|Unid.|Quant.|Preço unit com tributos|Valor (R$)",
-          "Energia Consumida Faturada TE|kWh|250|0,500000|125,00",
-          "Energia Consumida Faturada TUSD|kWh|250|0,800000|200,00",
-          "Iluminação pública 35,00",
-          "Total a pagar R$ 390,00",
-          "ENERGIA ATIVA - KWH HFP 3000.0 3400.0 1.0 400.0",
-          "ENERGIA INJETADA HFP INJ 4000.0 4180.0 1.0 180.0",
-        ]),
-      );
+      await send(await solarPDF());
       await p
         .locator(".monthly")
         .filter({ hasText: /165,00/ })

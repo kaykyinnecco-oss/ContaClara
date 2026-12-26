@@ -13,6 +13,9 @@ const user = {
   user_metadata: {},
   aud: "authenticated",
 };
+const typography = process.argv.includes("--typography")
+  ? await import("./typography.mjs")
+  : null;
 const log = [];
 let enabled = false;
 let failedDelivery = false;
@@ -37,6 +40,7 @@ const api = createServer((req, res) => {
     });
   if (p === "/auth/v1/user" || p === "/auth/v1/signup") return respond(user);
   if (p === "/rest/v1/rpc/check_owner_access") return respond(enabled);
+  if (typography && typography.fixture(req, url, respond)) return;
   if (p === "/rest/v1/summaries" && req.method !== "GET") writes++;
   if (
     [
@@ -67,7 +71,7 @@ const server = spawn(
 const browser = await chromium.launch({
   channel: process.env.CHANNEL || "chrome",
 });
-try {
+async function testAuth() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.setDefaultTimeout(6000);
   const click = (s) =>
@@ -83,6 +87,10 @@ try {
     } catch {
       await new Promise((r) => setTimeout(r, 250));
     }
+  }
+  if (typography) {
+    enabled = true;
+    return typography.check(browser, base, user.email);
   }
   await page.goto(base + "/entrar");
   const fixtureToken = [
@@ -266,6 +274,9 @@ try {
   console.log(
     "OK contrato local de recuperação, cadastro bloqueado, login, PWA, revogação, bloqueio, saída e recuperação",
   );
+}
+try {
+  await testAuth();
 } finally {
   await browser.close();
   server.kill();
