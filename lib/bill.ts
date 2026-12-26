@@ -14,40 +14,84 @@ export const labels = {
 };
 export type Charge = keyof typeof labels;
 const cents = z.number().int().min(-10000000).max(10000000);
-export const schema = z
-  .strictObject({
-    unit: z.string().regex(/^[a-f0-9]{64}$/),
-    month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/),
-    distributor: z.string().min(2).max(70),
-    cnpj: z
-      .string()
-      .regex(/^\d{14}$/)
-      .optional(),
-    profile: z.enum(["local", "battery", "shared"]).optional(),
-    gd: z.enum(["I", "II", "III", "unknown"]).optional(),
-    floor: z.union([z.literal(30), z.literal(50), z.literal(100)]).optional(),
-    taxPercent: z.number().min(0).max(65).optional(),
-    constant: z.boolean().optional(),
-    extra: cents.optional(),
-    category: z.enum(["B1", "other"]),
-    city: z
-      .string()
-      .regex(/^[A-Z ]{3,45}$/)
-      .optional(),
-    start: z.iso.date(),
-    end: z.iso.date(),
-    total: cents.nonnegative(),
-    charges: z.partialRecord(z.enum(Object.keys(labels) as Charge[]), cents),
-    consumed: kwh,
-    injected: kwh.optional(),
-    offset: kwh.optional(),
-    before: kwh.optional(),
-    used: kwh.optional(),
-    balance: kwh.optional(),
-    expiring: kwh.optional(),
-    rate: z.number().positive().max(20).optional(),
-    generation: kwh.optional(),
-  })
+const fields = z.strictObject({
+  unit: z.string().regex(/^[a-f0-9]{64}$/),
+  month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/),
+  distributor: z.string().min(2).max(70),
+  cnpj: z
+    .string()
+    .regex(/^\d{14}$/)
+    .optional(),
+  profile: z.enum(["local", "battery", "shared"]).optional(),
+  gd: z.enum(["I", "II", "III", "unknown"]).optional(),
+  floor: z.union([z.literal(30), z.literal(50), z.literal(100)]).optional(),
+  taxPercent: z.number().min(0).max(65).optional(),
+  constant: z.boolean().optional(),
+  extra: cents.optional(),
+  category: z.enum(["B1", "other"]),
+  city: z
+    .string()
+    .regex(/^[A-Z ]{3,45}$/)
+    .optional(),
+  start: z.iso.date(),
+  end: z.iso.date(),
+  total: cents.nonnegative(),
+  charges: z.partialRecord(z.enum(Object.keys(labels) as Charge[]), cents),
+  consumed: kwh,
+  injected: kwh.optional(),
+  offset: kwh.optional(),
+  before: kwh.optional(),
+  used: kwh.optional(),
+  balance: kwh.optional(),
+  expiring: kwh.optional(),
+  rate: z.number().positive().max(20).optional(),
+  generation: kwh.optional(),
+  rememberProfile: z.boolean().optional(),
+  taxes: z
+    .strictObject({
+      pis: cents.optional(),
+      cofins: cents.optional(),
+      icms: cents.optional(),
+    })
+    .optional(),
+});
+export function matchesMonth(ref: string, end: string) {
+  const diff = months(ref) - months(end.slice(0, 7));
+  return diff === 0 || diff === 1;
+}
+export const readingSchema = fields
+  .partial()
+  .refine(
+    (b) =>
+      !b.start ||
+      !b.end ||
+      (days({ start: b.start, end: b.end }) > 0 &&
+        days({ start: b.start, end: b.end }) <= 65),
+    "Confira as datas de leitura.",
+  )
+  .refine(
+    (b) => !b.month || !b.end || matchesMonth(b.month, b.end),
+    "Confira o mês da conta.",
+  )
+  .refine(
+    (b) => b.offset == null || b.consumed == null || b.offset <= b.consumed,
+    "A compensação supera o consumo da rede.",
+  )
+  .refine(
+    (b) =>
+      b.generation == null ||
+      !!(
+        b.start &&
+        b.end &&
+        b.injected != null &&
+        b.consumed != null &&
+        b.profile === "local" &&
+        b.generation >= b.injected
+      ),
+    "Confira o período, a geração e a energia injetada.",
+  );
+export type Reading = z.infer<typeof readingSchema>;
+export const schema = fields
   .refine(
     (b) =>
       days(b) > 0 &&
@@ -113,7 +157,8 @@ export const ruleSchema = z.object({
 export type Rule = z.infer<typeof ruleSchema>;
 export function estimate(b: Bill, r?: Rule) {
   if (
-    (b.profile && b.profile !== "local") ||
+    b.profile !== "local" ||
+    (b.generation != null && b.injected != null && b.generation < b.injected) ||
     b.injected == null ||
     b.generation == null
   )
@@ -136,13 +181,14 @@ export function estimate(b: Bill, r?: Rule) {
   // Only a verified all-inclusive linear tariff with fixed lighting is supported.
   if (
     b.charges.light !== t.lightingCents ||
+    b.charges.pending ||
     b.charges.flag ||
     b.charges.tax ||
     b.charges.minimum ||
     b.charges.wire ||
     b.charges.other ||
-    Math.round((b.consumed - b.offset) * t.full) !== (b.charges.energy ?? 0) ||
-    Math.round(b.offset * t.compensated) !== (b.charges.grid ?? 0)
+    Math.round((b.consumed - b.offset) * t.full) !== b.charges.energy ||
+    Math.round(b.offset * t.compensated) !== b.charges.grid
   )
     return { direct, consumed };
   const without =
@@ -176,7 +222,13 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule, memory?: Memory) {
         : "O que aconteceu neste mês?";
   const physical = estimate(b, rule);
   const savings =
-    physical && memory?.without != null
+    physical &&
+    memory?.without != null &&
+    memory.without > 0 &&
+    memory.saved != null &&
+    memory.percent != null &&
+    memory.saved === memory.without - (b.total - (b.extra ?? 0)) &&
+    memory.percent === Math.round((memory.saved * 1000) / memory.without) / 10
       ? {
           ...physical,
           without: memory.without,

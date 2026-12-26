@@ -25,27 +25,27 @@ export default async function test(page) {
       .locator("main [role=alert]")
       .filter({ hasText: pattern })
       .waitFor();
-    await page.getByText("Preencher manualmente").waitFor();
+    await page.getByText("Preencher manualmente", { exact: true }).waitFor();
   }
   console.log("Arquivos rejeitados com nova tentativa", invalid.length);
   for (const m of [10, 11, 12]) {
     await page
       .locator("input[type=file]")
       .setInputFiles(".local/2026-" + m + ".pdf");
-    await page.getByText("É esta a sua conta?").waitFor();
-    await page.getByRole("checkbox").first().check();
-    await page.getByRole("checkbox").last().check();
-    await click("Sim, explicar minha conta");
     await page.locator(".amount").waitFor();
-    await click("Quanto o solar abateu?");
-    await click("O que estou pagando?");
-    await click("Quanto economizei?");
+    assert.equal(await page.locator(".review").count(), 0);
+    await click("Energia e créditos");
+    await click("Cobranças e impostos");
+    await click("Quanto eu economizei?");
     await page.locator("input[name=kwh]").fill(m === 10 ? "580" : "420");
-    await click("Estimar economia");
-    await page.locator(".saved").waitFor();
+    await click("Calcular economia");
+    await page.locator(".projection .saved").waitFor();
+    await click("Salvar no histórico");
+    await click("Substituir resumo");
+    await click("Resumo salvo no histórico");
     if (m !== 12) await click("Escolher outra fatura");
   }
-  assert.match(await page.locator(".saved").innerText(), /407,00/);
+  assert.match(await page.locator(".projection .saved").innerText(), /407,00/);
   await click("Contas anteriores");
   assert.equal(await page.locator(".history").count(), 3);
   checkCopy(await page.locator("main").innerText(), "resultado e histórico");
@@ -61,7 +61,10 @@ export default async function test(page) {
   await click("Contas anteriores");
   assert.equal(await page.locator(".history").count(), 2);
   await page.locator(".history").last().click();
-  await page.getByText("Novembro de 2026", { exact: true }).first().waitFor();
+  await page
+    .locator(".amount")
+    .filter({ hasText: /Novembro de 2026/ })
+    .waitFor();
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     for (const scale of [100, 200]) {
@@ -96,6 +99,7 @@ export default async function test(page) {
   await page.evaluate(() => (document.documentElement.style.fontSize = "100%"));
   await click("Escolher outra fatura");
   await click("Preencher manualmente");
+  await click("Imóvel e período de leitura");
   await page.locator(".review select").first().selectOption("33050071000158");
   for (const width of [320, 360, 390, 430, 768, 1024, 1440, 390]) {
     await page.setViewportSize({ width, height: 850 });
@@ -109,6 +113,7 @@ export default async function test(page) {
   await page.locator(".review select").first().selectOption("60444437000146");
   await page.locator("[name=category]").selectOption("B1");
   await page.locator("[name=profile]").selectOption("local");
+  await click("Energia e créditos em kWh");
   await click("Cobranças em reais");
   await click("Dados para estimar a economia");
   await page.locator("[name=floor]").selectOption("30");
@@ -127,28 +132,25 @@ export default async function test(page) {
     extra: "0",
   }))
     await page.locator("[name=" + name + "]").fill(v);
-  for (const name of ["save", "constant"])
+  for (const name of ["constant"])
     await page.locator("[name=" + name + "]").check();
-  await page.getByRole("checkbox", { name: /Conferi/ }).check();
   await page.screenshot({ path: "tmp/manual.png", fullPage: true });
-  await click("Sim, explicar minha conta");
+  await click("Ver resumo");
   await page.locator(".amount").waitFor();
-  await click("Quanto economizei?");
+  await click("Quanto eu economizei?");
   await page.locator("input[name=kwh]").fill("420");
-  await click("Estimar economia");
-  await page.locator(".saved").waitFor();
-  assert.match(await page.locator(".saved").innerText(), /407,35/);
+  await click("Calcular economia");
+  await page.locator(".projection .saved").waitFor();
+  assert.match(await page.locator(".projection .saved").innerText(), /407,35/);
+  await click("Salvar no histórico");
+  await click("Resumo salvo no histórico");
   await page.reload();
   await page.locator(".amount").waitFor();
   await click("Contas anteriores");
-  await page
-    .locator(".history")
-    .filter({ hasText: /Dezembro/ })
-    .last()
-    .click();
-  await click("Quanto economizei?");
-  await page.locator(".saved").waitFor();
-  assert.match(await page.locator(".saved").innerText(), /407,35/);
+  await page.locator(".history").filter({ hasText: /LIGHT/i }).last().click();
+
+  await page.locator(".projection .saved").waitFor();
+  assert.match(await page.locator(".projection .saved").innerText(), /407,35/);
   await page.evaluate(() =>
     Object.defineProperty(navigator, "share", { value: undefined }),
   );
@@ -165,22 +167,23 @@ export default async function test(page) {
   assert.doesNotMatch(summary, /00009992|60444437000146/);
   await page.keyboard.press("Escape");
   await page.pdf({ path: "tmp/relatorio.pdf", format: "A4" });
-  await click("Revisar dados da fatura");
+  await click("Corrigir dados");
   await page.locator("[name=total]").fill("164,00");
-  await page.getByRole("checkbox", { name: /Conferi/ }).check();
-  await click("Sim, explicar minha conta");
+  await click("Aplicar correções");
   await page
     .locator(".amount")
     .filter({ hasText: /164,00/ })
     .waitFor();
+  await click("Salvar no histórico");
+  await click("Substituir resumo");
+  await click("Resumo salvo no histórico");
   await click("Contas anteriores");
   assert.equal(await page.locator(".history").count(), 3);
   await page.keyboard.press("Escape");
-  await click("Revisar dados da fatura");
-  await page.locator("[name=save]").uncheck();
+  await click("Corrigir dados");
+
   await page.locator("[name=total]").fill("99999,99");
-  await page.getByRole("checkbox", { name: /Conferi/ }).check();
-  await click("Sim, explicar minha conta");
+  await click("Aplicar correções");
   await page
     .locator(".amount")
     .filter({ hasText: /99.999,99/ })

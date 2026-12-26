@@ -22,14 +22,14 @@ A sessão precisa de confirmação, UUID, digest do e-mail e sessão ativa no ba
 Com Chrome instalado, execute `pnpm review` na raiz. A janela aberta tem uma credencial aleatória temporária HttpOnly, restrita a 127.0.0.1 na porta 3107. Encerrar a janela encerra o ensaio. Para Edge use CHANNEL=msedge. O modo é exclusivo de desenvolvimento local e fica bloqueado no build de produção. Não exponha o servidor de desenvolvimento na internet. Para repetir depois de Sair, encerre a janela e execute novamente.
 
 - A tela abre no resumo de dezembro. Teste áudio, detalhes, relatório para impressão, compartilhamento, reabertura e exclusão. Em Meu acesso, use Sair para encerrar.
-- Escolher outra fatura permite testar os arquivos gerados em `.local/2026-10.pdf`, `.local/2026-11.pdf` e `.local/2026-12.pdf`. Confirme o perfil e marque a opção de salvar. Informe respectivamente 580, 420 e 420 kWh no detalhe de economia. A regra fictícia só funciona no teste isolado da unidade sintética. O histórico de teste fica em memória e é descartado ao fechar o servidor.
+- Escolher outra fatura permite testar os arquivos gerados em `.local/2026-10.pdf`, `.local/2026-11.pdf` e `.local/2026-12.pdf`. Confira o resumo automático. Em Quanto eu economizei?, informe respectivamente 580, 420 e 420 kWh. Escolha Salvar no histórico e confirme a substituição. A regra fictícia só funciona no teste isolado da unidade sintética. O histórico de teste fica em memória e é descartado ao fechar o servidor.
 - Use apenas PDFs autorizados na revisão. Para um documento diferente, o leitor e a conferência são os mesmos, sem a tarifa fictícia. A revisão não cria assinaturas, eventos ou usuários no banco.
 - Para testar o bloqueio, use os testes isolados de autenticação e banco.
 
 ## Validação
 
 - `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` e `pnpm audit --prod`.
-- `pnpm test:flow` testa PDFs, preenchimento manual, atualização do histórico, compartilhamento, exportação e exclusão. Publica na pasta public apenas a captura vazia de seleção. As capturas sintéticas ficam em tmp.
+- `pnpm test:flow` testa PDFs, preenchimento manual, atualização do histórico, compartilhamento, exportação e exclusão. O teste mantém as imagens públicas intactas e salva capturas sintéticas em tmp/leitura. Requer Chrome e o WebKit do Playwright.
 - Após o build, `node scripts/auth-test.mjs` testa o contrato HTTP do SDK com um servidor isolado de testes. Não envia e-mail. `pnpm start -p 3190` e em outro terminal `pnpm test:public` validam a experiência pública e os bloqueios. Não envie PDFs reais para os testes automatizados.
 - `node scripts/rls-test.mjs` aplica todas as migrações em PostgreSQL embarcado e descartável com duas identidades sintéticas. tests/preview.sql valida a negativa de acesso em uma transação sem criação de contas.
 - Validar em celulares físicos a instalação, recepção de PDFs pelo compartilhamento, vozes e pausa da síntese nativa. Confirmar envio real de e-mail, links e expiração no domínio definitivo.

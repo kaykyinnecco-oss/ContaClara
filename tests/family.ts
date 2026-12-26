@@ -18,6 +18,7 @@ export const rule: Rule = {
 export const family: Bill[] = [10, 11, 12].map((m, i) => ({
   distributor: "Enel Rio",
   category: "B1",
+  profile: "local",
   city: "EXEMPLO",
   month: "2026-" + m,
   unit: "fc0dc9edd608bc93adfc40448c260c72b93699a520e7f2f960f2da51ec48f27e",

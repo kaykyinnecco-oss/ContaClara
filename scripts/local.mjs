@@ -47,7 +47,7 @@ await context.addCookies([
 const page = await context.newPage();
 page.on("pageerror", (e) => console.error(e.message));
 await page.goto(origin + "/app");
-await page.getByText("Por que minha conta subiu?").waitFor();
+await page.getByText("O que mudou desde o mês passado?").waitFor();
 if (process.argv.includes("--capture")) {
   const { default: sharp } = await import("sharp");
   const shot = async (name, h = 770) => {
@@ -63,9 +63,11 @@ if (process.argv.includes("--capture")) {
   await page.locator("input[type=file]").waitFor({ state: "attached" });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "tmp/inicio.png", fullPage: true });
-  await shot("escolha");
-  if (process.argv.includes("--test"))
+  if (!process.argv.includes("--test")) await shot("escolha");
+  if (process.argv.includes("--test")) {
+    await (await import("./reading.mjs")).regression(browser, origin, secret);
     await (await import("./flow.mjs")).default(page);
+  }
   await browser.close();
   stop();
 } else {

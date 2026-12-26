@@ -13,6 +13,7 @@ async function make() {
       "EXEMPLO FICTÍCIO - SEM VALOR FISCAL",
       "Enel Rio",
       "B1 Residencial",
+      "Perfil solar: Local sem bateria e sem rateio",
       "Município: EXEMPLO",
       "Instalação: 99990001",
       "Referência: " + b.month.slice(5) + "/2026",

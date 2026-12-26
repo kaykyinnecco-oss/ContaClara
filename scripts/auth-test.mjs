@@ -131,6 +131,20 @@ try {
     403,
   );
   assert.equal((await post("history")).status(), 200);
+  for (const [payload, expected] of [
+    [{ action: "analyze", bill: { total: 12000 } }, 200],
+    [{ action: "analyze", bill: { total: 12000 }, save: true }, 400],
+    [{ action: "save", bill: { total: 12000 }, replace: false }, 400],
+  ])
+    assert.equal(
+      (
+        await page.request.post(base + "/api/data", {
+          headers: { origin: base },
+          data: payload,
+        })
+      ).status(),
+      expected,
+    );
   assert.equal(writes, 0);
   await page.reload();
   await home();
@@ -203,7 +217,7 @@ try {
     ),
   );
   enabled = false;
-  for (const action of ["history", "analyze", "catalog", "remove"])
+  for (const action of ["history", "analyze", "save", "catalog", "remove"])
     assert.equal((await post(action)).status(), 403);
   await page.reload();
   await page.waitForURL("**/entrar?restrito=1");

@@ -1,6 +1,15 @@
 import { siteOrigin } from "@/lib/auth-origin";
 import { account } from "@/lib/backend";
-import { schema, ruleSchema, explain, type Bill, type Rule } from "@/lib/bill";
+import { reconcile, presented, reuseProfile } from "@/lib/analysis";
+import municipalities from "@/lib/municipalities.json";
+import {
+  schema,
+  readingSchema,
+  ruleSchema,
+  explain,
+  type Bill,
+  type Rule,
+} from "@/lib/bill";
 import { z } from "zod";
 import {
   memorySchema,
@@ -19,9 +28,12 @@ const requestSchema = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     action: z.literal("analyze"),
-    bill: schema,
-    save: z.boolean(),
-    compatible: z.literal(true),
+    bill: readingSchema,
+  }),
+  z.strictObject({
+    action: z.literal("save"),
+    bill: readingSchema,
+    replace: z.boolean(),
   }),
   z.strictObject({ action: z.literal("history") }),
 
@@ -109,7 +121,7 @@ export async function POST(req: Request) {
         .order("month", { ascending: false }),
       db.from("tariff_rules").select("*").eq("verified", true),
     ]);
-    if (history.error || tariffs.error) return failed();
+    if (history.error) return failed();
     for (const row of history.data) {
       const { calculation, ...rest } = row.fields ?? {};
       const x = schema.safeParse(rest);
@@ -122,36 +134,99 @@ export async function POST(req: Request) {
       )
         bills.push(x.data);
     }
-    for (const row of tariffs.data) {
+    for (const row of tariffs.data ?? []) {
       const x = ruleSchema.safeParse(row);
       if (x.success) rules.push(x.data);
     }
   }
   let current: Bill | undefined;
-  if (body.action === "analyze") {
-    current = body.bill;
+  if (body.action === "analyze" || body.action === "save") {
+    const saving = body.action === "save";
+    const raw = body.bill;
+    if (
+      !raw.cnpj &&
+      !local &&
+      !bills.some(
+        (b) => !b.cnpj && b.unit === raw.unit && b.month === raw.month,
+      )
+    )
+      delete raw.distributor;
+    if (raw.cnpj && !raw.distributor) raw.distributor = "Distribuidora";
+    const draft =
+      saving || raw.rememberProfile === false ? raw : reuseProfile(raw, bills);
+    const checked = readingSchema.safeParse(draft);
+    if (
+      !checked.success ||
+      ![
+        draft.total,
+        draft.consumed,
+        draft.injected,
+        draft.offset,
+        draft.cnpj,
+        draft.month,
+        draft.start,
+        draft.end,
+        draft.unit,
+        draft.balance,
+        draft.used,
+        draft.before,
+        draft.expiring,
+        ...Object.values(draft.charges ?? {}),
+      ].some((v) => v != null)
+    )
+      return json({}, { status: 400 });
+    let read;
+    try {
+      read = reconcile(draft);
+    } catch {
+      return json({}, { status: 400 });
+    }
+    const validated = schema.safeParse(read);
+    bills.sort((a, b) => b.month.localeCompare(a.month));
+    const partial = () =>
+      json({ history: bills.map(summarize), current: presented(read) });
+    if (
+      !validated.success ||
+      (!read.cnpj &&
+        !local &&
+        !bills.some(
+          (b) => b.unit === read.unit && b.month === read.month && !b.cnpj,
+        ))
+    ) {
+      return saving ? json({}, { status: 400 }) : partial();
+    }
+    current = validated.data;
+    if (saving && current.generation != null && current.profile !== "local")
+      return json({}, { status: 400 });
     if (!local && current.unit === family[0].unit)
       return json({}, { status: 400 });
     if (local && current.unit === family[0].unit) {
+      current.distributor = "Enel Rio";
       const mock = family.find((m) => m.month === body.bill.month);
       if (
         !mock ||
         !Object.entries(mock).every(
           ([k, v]) =>
             ["unit", "generation"].includes(k) ||
-            JSON.stringify(v) === JSON.stringify(Reflect.get(body.bill, k)),
+            JSON.stringify(v) === JSON.stringify(Reflect.get(current!, k)),
         )
       )
         return json({}, { status: 400 });
-      current = { ...mock, generation: body.bill.generation };
+      current = {
+        ...mock,
+        generation: current.generation,
+        profile: current.profile,
+      };
     }
     if (current.cnpj && current.unit !== family[0].unit) {
       let rates: Rates | undefined;
+      let cities: string[] = [];
       if (local) {
         const source = await import("@/tests/data/aneel.json");
         const cat = source.catalog[current.cnpj as keyof typeof source.catalog];
         if (!cat) return json({}, { status: 400 });
         current.distributor = cat.agency.name;
+        cities = cat.agency.cities;
         rates = {
           cnpj: current.cnpj,
           version: source.version,
@@ -167,16 +242,32 @@ export async function POST(req: Request) {
             .single(),
           db.from("energy_flags").select("version,flags").single(),
         ]);
-        if (
-          !catalog.data ||
-          !flags.data ||
-          catalog.data.version !== flags.data.version
-        )
-          return failed();
+        if (!catalog.data)
+          return json(
+            {},
+            { status: catalog.error?.code === "PGRST116" ? 400 : 503 },
+          );
         current.distributor = catalog.data.agency.name;
-        rates = { ...catalog.data, flags: flags.data.flags };
+        cities = catalog.data.agency.cities ?? [];
+        if (flags.data && catalog.data.version === flags.data.version)
+          rates = { ...catalog.data, flags: flags.data.flags };
       }
-      memories.set(current, national(current, rates));
+      const inArea = cities.some(
+        (code) =>
+          municipalities[code as keyof typeof municipalities] === current?.city,
+      );
+      const memory = !rates
+        ? {
+            version: "indisponível",
+            steps: [],
+            reason:
+              "Sem tarifas e bandeiras atualizadas para este ciclo, só é possível estimar o consumo em kWh.",
+          }
+        : national(
+            { ...current, city: inArea ? current.city : undefined },
+            rates,
+          );
+      memories.set(current, memory);
     } else if (!local && !current.cnpj) {
       // Older saved accounts can still be reopened, without guessing a national tariff.
       if (
@@ -186,9 +277,11 @@ export async function POST(req: Request) {
       )
         return json({}, { status: 400 });
     }
-    if (body.save) {
+    if (body.action === "save") {
       const b = current,
         row = bills.find((o) => o.unit === b.unit && o.month === b.month);
+      if (row && (!body.replace || (row.cnpj && b.cnpj !== row.cnpj)))
+        return json({}, { status: 409 });
       if (local) localBills.set(b.unit + b.month, b);
       else {
         const fields = { ...b, calculation: memories.get(b) };
@@ -204,7 +297,9 @@ export async function POST(req: Request) {
               month: b.month + "-01",
               fields,
             });
-        if ((await op.select("month").single()).error) return failed();
+        const { error } = await op.select("month").single();
+        if (error)
+          return error.code === "23505" ? json({}, { status: 409 }) : failed();
       }
       bills = [b, ...bills.filter((i) => i !== row)];
     }
@@ -229,6 +324,6 @@ export async function POST(req: Request) {
   }
   return json({
     history: bills.map(summarize),
-    current: current ? summarize(current) : undefined,
+    current: current ? presented(current, summarize(current)) : undefined,
   });
 }

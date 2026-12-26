@@ -8,7 +8,7 @@ O cruzamento usa o [cadastro de agentes](https://dadosabertos.aneel.gov.br/datas
 
 - COOPERNORTE, COOPERSUL e CEPRAG ficaram sem vigência após 21/12/2026. Últimas resoluções identificadas no arquivo, respectivamente, REH 3.561, 3.562 e 3.563 de 09/12/2025. Faltou confirmação de atos posteriores. Datas no CSV correspondem ao último período conhecido. A aplicação não prorroga valores.
 - A CEA consta com preços, mas sem número de resolução na linha vigente. O cálculo monetário fica bloqueado. Restam 99 candidatas à estimativa quando os demais dados do ciclo forem suficientes.
-- Nenhum layout ou cálculo local foi homologado com fatura real de cliente. A coluna de validação é independente da disponibilidade de tarifa e da entrada manual. Os testes usam exemplos sintéticos, inclusive de Enel Rio e Light.
+- Nenhum layout ou cálculo local foi homologado com fatura real de cliente. A coluna de validação é independente da disponibilidade de tarifa e da entrada manual. A leitura de uma conta digital da Enel Rio foi conferida localmente. Um arquivo não homologa todas as variações de layout nem o cálculo solar. Os testes automatizados usam PDFs sintéticos, inclusive de Enel Rio e Light.
 
 ## Dados e atualização
 

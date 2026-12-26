@@ -967,3 +967,196 @@ dialog .history small {
     break-after: avoid;
   }
 }
+.reading .amount h1 {
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.reading .amount > span {
+  font-size: 0.99rem;
+  font-weight: 750;
+}
+.reading .amount small {
+  padding-inline: 10px;
+}
+.reading .answer {
+  padding: 19px 20px;
+}
+.reading .answer small {
+  line-height: 1.5;
+  margin-top: 8px;
+}
+.reading .answer h2,
+.projection h2 {
+  font-size: 1.24rem;
+  text-wrap: balance;
+}
+.coverage {
+  background: #e4edfb;
+  height: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-block: 12px;
+}
+.coverage div {
+  height: 100%;
+  background: linear-gradient(100deg, #154bb0, #2a73ce);
+  transform-origin: left;
+}
+.reading .listen {
+  justify-content: center;
+}
+.reading .card {
+  padding: clamp(15px, 4.8vw, 22px);
+  box-shadow: 0 5px 17px #0b326009;
+}
+.reading .projection {
+  background: linear-gradient(135deg, #fff, #f6fcff);
+}
+.reading .projection .secondary {
+  background: #0e3776;
+  color: white;
+  border-color: #0e3776;
+}
+.reading .projection small,
+.reading .question small {
+  margin-block: 8px;
+}
+.reading .projection .physical {
+  gap: 10px;
+}
+.reading .pair {
+  gap: 5px 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.reading .pair b {
+  margin-left: auto;
+}
+.reading .detailList {
+  padding-block: 5px;
+}
+.reading details summary,
+.review details summary {
+  min-height: 54px;
+  text-align: left;
+  justify-content: space-between;
+  line-height: 1.35;
+}
+.detailList details + details {
+  border-top: 1px solid #dae6f6;
+}
+.detailList details[open] {
+  padding-bottom: 15px;
+}
+.detailList details p,
+.detailList details small,
+.detailList details h3 {
+  margin: 8px 0;
+}
+.reading .detailList .link {
+  justify-content: flex-start;
+  text-align: left;
+}
+.reading canvas {
+  display: block;
+  width: 100%;
+  border-radius: 9px;
+  background: white;
+  border: 1px solid #c7d6ee;
+}
+.reading .saved > svg {
+  vertical-align: middle;
+}
+.reading .saved {
+  margin-top: 6px;
+}
+.reading .question {
+  background: #f1f6ff;
+  padding: 14px;
+  border-radius: 14px;
+}
+.reading summary:after {
+  flex: none;
+}
+.reading .btn,
+.reading .secondary,
+.reading .link {
+  width: 100%;
+}
+.reading .answer,
+.reading .amount {
+  animation: enter 0.48s cubic-bezier(0.16, 0.85, 0.29, 1) both;
+}
+@media print {
+  .workspace .paperOnlyScreen,
+  .workspace .listen,
+  .workspace .notice,
+  .workspace [role="alert"] {
+    display: none !important;
+  }
+  .reading .answer,
+  .reading .amount {
+    animation: none !important;
+    padding: 8px !important;
+    box-shadow: none !important;
+  }
+  .reading .amount strong {
+    font-size: 18pt;
+  }
+  .reading .answer h2 {
+    font-size: 12pt;
+  }
+  .reading .answer p {
+    font-size: 10.5pt;
+  }
+  .reading.stack,
+  .reading .physical {
+    gap: 6px;
+  }
+  .reading .print .saved {
+    padding: 0;
+    background: transparent;
+  }
+  .reading .print .saved strong {
+    font-size: 12pt;
+  }
+  .reading .print .physical {
+    break-inside: avoid;
+  }
+}
+.reading .detailList .pair .link {
+  width: auto;
+  flex: 1 1 auto;
+  padding-inline: 0;
+}
+.reading .detailList .pair {
+  flex-wrap: wrap;
+}
+.reading .detailList .pair small {
+  margin-left: auto;
+}
+.reading .detailList summary svg {
+  margin-right: 8px;
+  flex: none;
+}
+.reading .detailList summary:after {
+  margin-left: auto;
+}
+.reading .detailList summary {
+  justify-content: flex-start;
+}
+.reading .answer p {
+  overflow-wrap: anywhere;
+}
+@media print {
+  .reading .coverage {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reading .answer,
+  .reading .amount {
+    animation: none;
+  }
+}

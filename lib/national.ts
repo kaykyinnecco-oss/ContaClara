@@ -48,6 +48,10 @@ export function national(b: Bill, r?: Rates): Memory {
     );
   if (!r || !b.cnpj || r.cnpj !== b.cnpj)
     return stop("Confirme a distribuidora para consultar a tarifa.");
+  if (!b.profile)
+    return stop(
+      "Informe se há bateria ou divisão de créditos para estimar o consumo.",
+    );
   if (b.profile !== "local")
     return stop(
       b.profile === "battery"
@@ -77,18 +81,29 @@ export function national(b: Bill, r?: Rates): Memory {
       );
     const row = rows[0],
       month = d.slice(0, 7) + "-01";
-    if (row.te == null || row.tusd == null || !row.resolution)
+    if (
+      !row.te?.trim() ||
+      !row.tusd?.trim() ||
+      Number(row.te) < 0 ||
+      Number(row.tusd) < 0 ||
+      !row.resolution?.trim()
+    )
       return stop(
         "Falta a resolução ou um componente do preço. Confira a tarifa publicada pela ANEEL.",
       );
     base += (Number(row.te) + Number(row.tusd)) / 1000;
-    if (row.wire == null) knownWire = false;
+    if (
+      !row.wire?.trim() ||
+      !Number.isFinite(Number(row.wire)) ||
+      Number(row.wire) < 0
+    )
+      knownWire = false;
     else wire += Number(row.wire) / 1000;
     blocks.set(row, (blocks.get(row) || 0) + 1);
     months.set(month, (months.get(month) || 0) + 1);
     n++;
   }
-  if (!n || !Number.isFinite(base) || base <= 0)
+  if (!n || n > 65 || !Number.isFinite(base) || base <= 0)
     return stop("Confira o período e as tarifas da conta.");
   m.base = round(base / n);
   for (const [v, days] of blocks)
@@ -122,7 +137,12 @@ export function national(b: Bill, r?: Rates): Memory {
   }
   for (const [month, days] of months) {
     const f = r.flags[month];
-    if (!f || f[1] == null)
+    if (
+      !f ||
+      !f[1]?.trim() ||
+      !Number.isFinite(Number(f[1])) ||
+      Number(f[1]) < 0
+    )
       return stop("Falta a bandeira do mês. Confira a competência na conta.");
     flag += (days * Number(f[1])) / 1000;
   }
@@ -136,6 +156,10 @@ export function national(b: Bill, r?: Rates): Memory {
     return stop(
       "Use a injeção da conta e a geração das placas nas mesmas datas para calcular o consumo total.",
     );
+  if (b.generation < b.injected)
+    return stop(
+      "A geração deve cobrir a energia enviada à rede no mesmo período.",
+    );
   if (
     !b.floor ||
     b.taxPercent == null ||
@@ -144,9 +168,19 @@ export function national(b: Bill, r?: Rates): Memory {
     b.extra == null
   )
     return stop(
-      "Para estimar em reais, confirme a ligação, as alíquotas, a iluminação e os lançamentos avulsos nos dados da fatura.",
+      "Os dados de ligação, impostos ou iluminação ainda não permitem uma estimativa segura em reais.",
     );
-  if (!b.city) return stop("Confira o município de fornecimento.");
+  if (!b.city)
+    return stop(
+      "O município de fornecimento precisa estar na área atendida pela distribuidora.",
+    );
+  if (
+    (b.charges.pending ?? 0) < 0 ||
+    (b.charges.other != null && b.charges.other !== b.extra)
+  )
+    return stop(
+      "Confira os lançamentos avulsos e a diferença entre os itens e o total da fatura.",
+    );
   const real = b.total - b.extra;
   if (real <= 0 || b.charges.light < 0 || real < b.charges.light)
     return stop("Confira a iluminação e os lançamentos avulsos.");
