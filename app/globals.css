@@ -709,6 +709,7 @@ dialog[open],
     max-width: 100%;
   }
 }
+.reading select,
 .review select,
 .review input[type="date"],
 .review input[type="month"] {
@@ -1159,4 +1160,110 @@ dialog .history small {
   .reading .amount {
     animation: none;
   }
+}
+.reading .monthly {
+  position: relative;
+  border-color: #b5d4fb;
+  background: linear-gradient(140deg, #ffffff, #f3f8ff);
+}
+.reading .monthly::before {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 32px;
+  width: 14px;
+  height: 14px;
+  background: white;
+  border: 1px solid #b5d4fb;
+  border-width: 1px 0 0 1px;
+  transform: rotate(45deg);
+}
+.reading .monthly h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.14rem;
+  color: #0d3679;
+}
+.reading .monthly h2::before {
+  content: "";
+  width: 5px;
+  height: 1.05em;
+  background: #ffbd13;
+  border-radius: 4px;
+}
+.reading .monthly > p {
+  font-size: 1.1rem;
+  line-height: 1.55;
+  color: #132e56;
+}
+.reading .monthly strong {
+  color: #07347a;
+  font-weight: 800;
+}
+.reading .monthly > details {
+  border-top: 1px solid #dbe7f5;
+  margin-top: 15px;
+  margin-bottom: -10px;
+}
+.reading .monthly details[open] {
+  padding-bottom: 12px;
+}
+.reading .monthly summary {
+  gap: 8px;
+}
+.reading .monthly .pair {
+  margin-block: 9px;
+  flex-wrap: wrap;
+}
+.reading .monthly small {
+  display: block;
+  margin-bottom: 14px;
+}
+.reading .sourceList {
+  margin-top: 16px;
+}
+.reading .sourceList summary {
+  font-size: 1rem;
+}
+.reading .unitField {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.reading .unitField input {
+  flex: 1;
+  min-width: 0;
+}
+.reading .reread {
+  padding-block: 14px;
+  color: #365178;
+  font-size: 1rem;
+}
+@media print {
+  .reading .monthly::before {
+    display: none;
+  }
+  .reading .monthly > p {
+    font-size: 11pt;
+  }
+}
+.reading .sourceList details:not([open]) > summary:after {
+  content: "+";
+}
+.reading .sourceList summary {
+  border-top: 1px solid #dae6f6;
+}
+.reading select {
+  font: inherit;
+  font-weight: 500;
+  margin-top: 8px;
+  text-overflow: ellipsis;
+  min-height: 50px;
+}
+.reading .check {
+  align-items: flex-start;
+}
+.reading .monthly .pair {
+  align-items: baseline;
 }

@@ -107,7 +107,7 @@ export async function regression(browser, origin, secret) {
         .locator(".amount")
         .filter({ hasText: /120,00/ })
         .waitFor();
-      assert.match(await p.locator(".reading").innerText(), /130 kWh/);
+      assert.match(await p.locator(".reading").innerText(), /130\s+kWh/);
       await click("Salvar no histórico");
       await p.locator(".question [name=unit]").waitFor();
       assert.equal(await p.locator(".question input").count(), 1);
@@ -120,6 +120,96 @@ export async function regression(browser, origin, secret) {
         .waitFor();
       assert.equal(await p.locator(".answer").count(), 0);
       await click("Escolher outra fatura");
+      await send(
+        await partialPDF([
+          "Enel Rio",
+          "Classificação B1 Residencial",
+          "Instalação 81231234",
+          "Referência SET/2026",
+          "Período 31/08/2026 a 28/09/2026",
+          "Saldo utilizado no mês: 150.00 kWh. Saldo atualizado: 0 kWh.",
+          "Créditos a Expirar no próximo mês: 0 kWh.",
+          "Energia Ativa Fornecida TE kWh 150 0,500000 75,00",
+          "Energia Ativa Fornecida TUSD kWh 150 0,800000 120,00",
+          "Energia Consumida Faturada TE kWh 250 0,500000 125,00",
+          "Energia Consumida Faturada TUSD kWh 250 0,800000 200,00",
+          "Energia Atv Inj TE GD1 kWh 150 0,500000- 75,00-",
+          "Energia Atv Inj TUSD GD1 kWh 150 0,600000- 90,00-",
+          "Iluminação pública 35,00",
+          "Total a pagar R$ 390,00",
+          "ENERGIA ATIVA - KWH HFP 3000.0 3400.0 1.0 400.0",
+          "ENERGIA INJETADA HFP INJ 4000.0 4180.0 1.0 180.0",
+        ]),
+      );
+      await p
+        .locator(".monthly")
+        .filter({ hasText: /165,00/ })
+        .waitFor();
+      assert.equal(await p.locator(".review,.question").count(), 0);
+      assert.match(
+        await p.locator(".monthly").innerText(),
+        /250\s+kWh foram cobrados/,
+      );
+      await widths("desconto");
+      await shot("solar");
+      await shot("solar-desktop", 1440);
+      await click("Como chegamos a esse valor?");
+      assert.match(await p.locator(".monthly").innerText(), /37,5%/);
+      assert.match(await p.locator(".monthly").innerText(), /180\s+kWh/);
+      await widths("origens");
+      await shot("detalhes");
+      await p.locator(".sourceList summary").first().click();
+      await p.locator(".sourceList canvas").waitFor();
+      await p.locator(".sourceList summary").first().click();
+      if (engine === browser)
+        await p.pdf({ path: "tmp/leitura/solar.pdf", format: "A4" });
+      await click("Como chegamos a esse valor?");
+      await click("Estimar economia total");
+      await p.locator(".projection select").selectOption("local");
+      assert.match(
+        await p.locator(".projection").innerText(),
+        /01\/09 a 28\/09/,
+      );
+      await widths("perfil e geração");
+      await shot("placas");
+      await p.locator(".projection input[name=kwh]").fill("450");
+      await click("Calcular economia");
+      await p.locator(".projection .physical").waitFor();
+      assert.match(
+        await p.locator(".projection .physical").innerText(),
+        /270\s+kWh/,
+      );
+      assert.equal(await p.locator(".projection .saved").count(), 0);
+      await click("Corrigir dados");
+      await click("Cobranças em reais");
+      await p.locator("[name=credit-energy]").fill("74,00");
+      await click("Aplicar correções");
+      await p
+        .locator(".monthly")
+        .filter({ hasText: /164,00/ })
+        .waitFor();
+      await click("Escolher outra fatura");
+      await send(
+        await partialPDF([
+          "Enel Rio",
+          "Total a pagar R$ 80,00",
+          "Saldo utilizado no mês: 54.00 kWh",
+          "ENERGIA ATIVA - KWH HFP 10 120 1 110",
+          "ENERGIA ATIVA - KWH HFP 10 130 1 120",
+        ]),
+      );
+      await p.locator(".question [name=consumed]").waitFor();
+      assert.match(
+        await p.locator(".question").innerText(),
+        /Quanto de energia você usou da rede\?/,
+      );
+      await p.locator(".question [name=consumed]").fill("110");
+      await click("Atualizar resumo");
+      await p
+        .locator(".monthly")
+        .filter({ hasText: /56\s+kWh foram cobrados/ })
+        .waitFor();
+      await click("Escolher outra fatura");
       const same = ".local/2026-12.pdf";
       for (let i = 0; i < 2; i++) {
         await send(same);
@@ -129,27 +219,36 @@ export async function regression(browser, origin, secret) {
           .waitFor();
         assert.equal(await p.locator(".review").count(), 0);
         assert.match(
-          await p.locator(".reading").innerText(),
-          /80 kWh sem compensação · 73,33%/,
+          await p.locator(".monthly").innerText(),
+          /80\s+kWh foram cobrados/,
         );
+        await click("Como chegamos a esse valor?");
+        assert.match(await p.locator(".monthly").innerText(), /73,33%/);
+        await click("Como chegamos a esse valor?");
         if (!i) {
           await widths("resumo");
           await shot("completa");
           await shot("desktop", 1440);
-          await click("Quanto eu economizei?");
+          await click("Estimar economia total");
           await p.locator("[name=kwh]").waitFor();
           assert.equal(await p.locator(".projection input").count(), 1);
           await widths("geração");
           await shot("sem-geracao");
-          await click("Continuar sem informar");
+          await click("Não sei agora");
           assert.equal(await p.locator(".projection .saved").count(), 0);
         }
-        await click("Quanto eu economizei?");
+        await click("Estimar economia total");
         await p.locator("[name=kwh]").fill("420");
         await click("Calcular economia");
         await p.locator(".projection .saved").waitFor();
         const out = await p.locator(".projection").innerText();
-        for (const rx of [/200 kWh/, /500 kWh/, /570,00/, /407,00/, /71,4%/])
+        for (const rx of [
+          /200\s+kWh/,
+          /500\s+kWh/,
+          /570,00/,
+          /407,00/,
+          /71,4%/,
+        ])
           assert.match(out, rx);
         await click("Salvar no histórico");
         await click("Substituir resumo");

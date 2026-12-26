@@ -59,7 +59,7 @@ if (process.argv.includes("--capture")) {
       .toFile("public/" + name + ".webp");
   };
   await page.screenshot({ path: "tmp/resultado.png", fullPage: true });
-  await page.getByText("Escolher outra fatura").click();
+  await page.getByText("Escolher outra fatura", { exact: true }).click();
   await page.locator("input[type=file]").waitFor({ state: "attached" });
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: "tmp/inicio.png", fullPage: true });

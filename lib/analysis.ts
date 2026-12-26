@@ -67,6 +67,77 @@ export function presented(b: Reading, s?: Summary): Analysis {
     savings: valid ? (s?.savings ?? physical(b) ?? null) : null,
   };
 }
+export function discount(b: Reading) {
+  if (
+    !b.solarCredits ||
+    b.offset === 0 ||
+    b.consumed === 0 ||
+    b.charges?.energy == null ||
+    b.charges.grid == null
+  )
+    return;
+  return b.solarCredits.energy + b.solarCredits.grid;
+}
+export function taxTotal(b: Reading) {
+  const t = b.taxes;
+  if (t && t.icms != null && t.pis != null && t.cofins != null)
+    return t.icms + t.pis + t.cofins;
+}
+function monthly(b: Reading) {
+  const c = coverage(b),
+    saved = discount(b);
+  const lines: string[] = [];
+  if (saved != null)
+    lines.push(
+      "Sua conta ficou " +
+        money(saved) +
+        " mais barata com os créditos solares.",
+    );
+  if (b.consumed === 0)
+    lines.push(
+      "O consumo medido da rede foi de 0 kWh. Outras cobranças podem permanecer.",
+    );
+  else if (c && b.offset === 0)
+    lines.push(
+      "Você usou " +
+        num(b.consumed!) +
+        " kWh da rede. A fatura registra 0 kWh de compensação neste mês.",
+    );
+  else if (c && c.rest === 0)
+    lines.push(
+      "Os créditos cobriram todos os " +
+        num(b.consumed!) +
+        " kWh que você usou da rede. Outras cobranças podem permanecer.",
+    );
+  else if (c)
+    lines.push(
+      "Dos " +
+        num(b.consumed!) +
+        " kWh que você usou da rede, os créditos cobriram " +
+        num(b.offset!) +
+        " kWh. Os outros " +
+        num(c.rest) +
+        " kWh foram cobrados.",
+    );
+  else if (b.consumed != null)
+    lines.push(
+      "Você usou " +
+        num(b.consumed) +
+        " kWh da rede." +
+        (b.injected != null ? " A fatura não discrimina a compensação." : ""),
+    );
+  else if (b.offset != null)
+    lines.push(
+      "A fatura registra " +
+        num(b.offset) +
+        " kWh de compensação. Falta o consumo da rede para calcular a cobertura.",
+    );
+  else if (b.injected != null)
+    lines.push(
+      "A fatura registra envio de energia à rede, mas não informa quanto foi compensado.",
+    );
+  return lines.join(" ");
+}
 export function describe(a: Analysis) {
   const b = a.bill,
     c = coverage(b);
@@ -74,17 +145,14 @@ export function describe(a: Analysis) {
     .filter(Boolean)
     .join(" · ");
   const total = b.total == null ? "" : "Fatura de " + money(b.total) + ".";
-  const usage = [
-    b.consumed != null ? "Consumo da rede de " + num(b.consumed) + " kWh." : "",
-    b.offset != null ? "Energia compensada de " + num(b.offset) + " kWh." : "",
-    c
-      ? num(c.rest) +
-        " kWh sem compensação. Cobertura de " +
-        num(c.percent) +
-        "% da rede."
-      : "",
+  const summary = monthly(b);
+  const shareDetails = [
+    c ? num(c.percent) + "% da energia da rede compensada." : "",
     b.injected != null
       ? "Energia enviada à rede de " + num(b.injected) + " kWh."
+      : "",
+    taxTotal(b) != null
+      ? "Tributos já incluídos no total de " + money(taxTotal(b)!) + "."
       : "",
   ]
     .filter(Boolean)
@@ -104,6 +172,8 @@ export function describe(a: Analysis) {
   const why = parts.length
     ? ["A conta inclui " + new Intl.ListFormat("pt-BR").format(parts) + "."]
     : [];
+  if (why.length && c && c.rest > 0 && b.offset! > 0)
+    why.unshift("Os créditos cobriram parte do consumo.");
   const rest = b.charges?.pending;
   if (rest && known.length)
     why.push(
@@ -129,7 +199,7 @@ export function describe(a: Analysis) {
       num(savings.consumed) +
       " kWh." +
       (savings.saved != null
-        ? " Economia estimada de " +
+        ? " Economia total estimada de " +
           money(savings.saved) +
           " (" +
           num(savings.percent!) +
@@ -144,10 +214,18 @@ export function describe(a: Analysis) {
       : "";
   return {
     title,
-    usage,
+    summary,
     why: why.join(" "),
     comparison,
-    text: [title, total, usage, why.join(" "), comparison, estimate]
+    text: [
+      title,
+      total,
+      summary,
+      why.join(" "),
+      shareDetails,
+      comparison,
+      estimate,
+    ]
       .filter(Boolean)
       .join("\n"),
   };

@@ -36,7 +36,7 @@ export default async function test(page) {
     assert.equal(await page.locator(".review").count(), 0);
     await click("Energia e créditos");
     await click("Cobranças e impostos");
-    await click("Quanto eu economizei?");
+    await click("Estimar economia total");
     await page.locator("input[name=kwh]").fill(m === 10 ? "580" : "420");
     await click("Calcular economia");
     await page.locator(".projection .saved").waitFor();
@@ -137,7 +137,7 @@ export default async function test(page) {
   await page.screenshot({ path: "tmp/manual.png", fullPage: true });
   await click("Ver resumo");
   await page.locator(".amount").waitFor();
-  await click("Quanto eu economizei?");
+  await click("Estimar economia total");
   await page.locator("input[name=kwh]").fill("420");
   await click("Calcular economia");
   await page.locator(".projection .saved").waitFor();

@@ -14,14 +14,21 @@ import {
 import {
   money,
   num,
-  date,
+  cycle,
+  differentBases,
   labels,
   readingSchema,
   type Reading,
   type Charge,
 } from "@/lib/bill";
 import type { Area, Evidence } from "@/lib/reader";
-import { coverage, describe, type Analysis } from "@/lib/analysis";
+import {
+  coverage,
+  describe,
+  discount,
+  taxTotal,
+  type Analysis,
+} from "@/lib/analysis";
 import type { Provider } from "@/lib/national";
 
 function Audio({ text }: { text: string }) {
@@ -87,7 +94,19 @@ function Audio({ text }: { text: string }) {
   );
 }
 
-export function Region({ file, area }: { file: File; area: Area }) {
+export function Region(props: { file: File; area: Area }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    const parent = marker.current?.closest("details");
+    const update = () => show(parent?.open ?? true);
+    update();
+    parent?.addEventListener("toggle", update);
+    return () => parent?.removeEventListener("toggle", update);
+  }, []);
+  return <div ref={marker}>{visible && <Excerpt {...props} />}</div>;
+}
+function Excerpt({ file, area }: { file: File; area: Area }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -102,11 +121,18 @@ export function Region({ file, area }: { file: File; area: Area }) {
         const page = await (await task.promise).getPage(area.page);
         const el = canvas.current;
         if (!el || dead) return;
-        const viewport = page.getViewport({ scale: 4 });
+        const scale = Math.min(9, 1050 / Math.max(1, area.width));
+        const viewport = page.getViewport({ scale });
         const [x, y] = viewport.convertToViewportPoint(area.x, area.y);
         el.width = Math.min(1120, viewport.width);
         el.height = 340;
-        const left = Math.max(0, Math.min(viewport.width - el.width, x - 220)),
+        const left = Math.max(
+            0,
+            Math.min(
+              viewport.width - el.width,
+              x - Math.min(310, (el.width - area.width * scale) / 2),
+            ),
+          ),
           top = Math.max(0, y - 116);
         await page.render({
           canvas: el,
@@ -119,8 +145,8 @@ export function Region({ file, area }: { file: File; area: Area }) {
           ctx.lineWidth = 4;
           ctx.strokeRect(
             x - left - 8,
-            y - top - area.height * 4 - 6,
-            area.width * 4 + 16,
+            y - top - area.height * scale - 6,
+            area.width * scale + 16,
             area.height * 4 + 18,
           );
         }
@@ -143,7 +169,7 @@ export function Region({ file, area }: { file: File; area: Area }) {
 }
 export const prompts = {
   total: "Qual é o valor em “Total a pagar” (R$)?",
-  consumed: "Quanto veio da rede antes dos créditos (kWh)?",
+  consumed: "Quanto de energia você usou da rede?",
   month: "Qual é o mês de referência da conta?",
   unit: "Qual é o número da instalação ou unidade consumidora?",
   start: "Qual é a data da leitura anterior?",
@@ -250,19 +276,22 @@ function Question({
             <option value="other">Outra classe ou tarifa</option>
           </select>
         ) : (
-          <input
-            name={field}
-            required
-            type={
-              field === "month"
-                ? "month"
-                : field === "start" || field === "end"
-                  ? "date"
-                  : "text"
-            }
-            inputMode={field === "unit" ? "numeric" : "decimal"}
-            pattern={field === "unit" ? "[0-9]{4,24}" : undefined}
-          />
+          <span className={field === "consumed" ? "unitField" : undefined}>
+            <input
+              name={field}
+              required
+              type={
+                field === "month"
+                  ? "month"
+                  : field === "start" || field === "end"
+                    ? "date"
+                    : "text"
+              }
+              inputMode={field === "unit" ? "numeric" : "decimal"}
+              pattern={field === "unit" ? "[0-9]{4,24}" : undefined}
+            />
+            {field === "consumed" && <b>kWh</b>}
+          </span>
         )}
       </label>
       {file && area && (
@@ -296,6 +325,9 @@ const sources: Record<string, string> = {
   total: "Total a pagar",
   start: "Leitura anterior",
   end: "Leitura atual",
+  gd: "Geração distribuída",
+  "credit-energy": "Desconto de energia (TE)",
+  "credit-grid": "Desconto da rede (TUSD)",
   ...readings,
   ...labels,
   pis: "PIS",
@@ -324,7 +356,11 @@ function Charges({ bill: b }: { bill: Reading }) {
       ))}
       {b.taxes && Object.keys(b.taxes).length > 0 && (
         <>
-          <h3>Impostos já incluídos</h3>
+          <h3>Tributos</h3>
+          <p className="pair">
+            Já incluídos no total
+            {taxTotal(b) != null && <b>{money(taxTotal(b)!)}</b>}
+          </p>
           {Object.entries(b.taxes).map(([k, v]) => (
             <p className="pair" key={k}>
               {k.toUpperCase()}
@@ -353,7 +389,7 @@ function Numbers({ data: a }: { data: Analysis }) {
             Conta estimada sem solar<b>{money(s.without!)}</b>
           </p>
           <div className="saved">
-            Economia estimada
+            Economia total estimada
             <strong>
               {money(s.saved)} · {num(s.percent!)}%
             </strong>
@@ -439,7 +475,63 @@ export default function Answer(props: Props) {
       : profile === "shared"
         ? "Com divisão de créditos, é preciso conferir o que foi destinado a cada imóvel."
         : undefined;
-  const incomplete = b.offset == null && b.injected == null;
+  const period = b.start && b.end ? cycle(b.start, b.end) : undefined;
+  const credit = discount(b);
+  const detailValues = (
+    <>
+      {credit != null && b.solarCredits && (
+        <>
+          <p className="pair">
+            Crédito de energia (TE)<b>{money(b.solarCredits.energy)}</b>
+          </p>
+          <p className="pair">
+            Crédito de rede (TUSD)<b>{money(b.solarCredits.grid)}</b>
+          </p>
+          <p className="pair">
+            <strong>Créditos aplicados</strong>
+            <b>{money(credit)}</b>
+          </p>
+          <small>
+            Somamos os dois descontos da fatura. O total a pagar já considera
+            esses créditos.
+          </small>
+        </>
+      )}
+      {c && (
+        <>
+          <div className="coverage" aria-hidden="true">
+            <div style={{ transform: "scaleX(" + c.percent / 100 + ")" }} />
+          </div>
+          <p className="pair">
+            Consumo da rede coberto<b>{num(c.percent)}%</b>
+          </p>
+          <small>
+            {num(b.offset!)} kWh compensados de {num(b.consumed!)} kWh da rede.
+            Restaram {num(c.rest)} kWh sem compensação.
+          </small>
+        </>
+      )}
+      {b.gd && b.gd !== "unknown" && (
+        <p className="pair">
+          Geração distribuída<b>GD {b.gd}</b>
+        </p>
+      )}
+      {b.injected != null && (
+        <p className="pair">
+          Energia enviada à rede<b>{num(b.injected)} kWh</b>
+        </p>
+      )}
+    </>
+  );
+  const detailSources = [
+    "total",
+    "consumed",
+    "offset",
+    "credit-energy",
+    "credit-grid",
+    "injected",
+    "gd",
+  ].filter((k) => evidence[k]?.area);
   return (
     <div className="reading stack">
       <section className="amount">
@@ -452,9 +544,9 @@ export default function Answer(props: Props) {
         ) : (
           <h1>Resumo da fatura</h1>
         )}
-        {b.start && b.end && (
+        {period && (
           <small>
-            {date(b.start)} a {date(b.end)}
+            {period.from} a {period.through} · {period.days} dias
           </small>
         )}
       </section>
@@ -467,39 +559,62 @@ export default function Answer(props: Props) {
           </button>
         </section>
       )}
-      {(b.consumed != null || b.offset != null || b.injected != null) && (
-        <section className="card answer">
-          <h2>
-            {b.offset == null ? "Energia da rede" : "Quanto o solar abateu"}
-          </h2>
-          {c ? (
-            <>
-              <p>
-                <b>
-                  {num(b.offset!)} de {num(b.consumed!)} kWh
-                </b>{" "}
-                compensados
-              </p>
-              <div className="coverage" aria-hidden="true">
-                <div style={{ transform: "scaleX(" + c.percent / 100 + ")" }} />
-              </div>
-              <p>
-                {num(c.rest)} kWh sem compensação · {num(c.percent)}% da rede
-                compensada.
-              </p>
-            </>
-          ) : (
-            <p>{copy.usage}</p>
-          )}
-          {b.offset == null && (
-            <small>
-              {incomplete
-                ? "Não encontrei a energia compensada nem a enviada à rede nesta fatura."
-                : "A energia enviada à rede pode ser diferente da energia compensada. Não foi possível identificar a compensação."}
-            </small>
+      {copy.summary && (
+        <section className="card answer monthly">
+          <h2>Resumo do mês</h2>
+          <p>
+            {copy.summary
+              .split(/(R\$ [\d.,]+\d|[\d.,]+ kWh)/g)
+              .map((part, i) =>
+                i % 2 ? (
+                  <strong key={i}>{part.replaceAll(" ", "\u00a0")}</strong>
+                ) : (
+                  part
+                ),
+              )}
+          </p>
+          {(c || credit != null || b.injected != null) && (
+            <details className="paperOnlyScreen">
+              <summary>Como chegamos a esse valor?</summary>
+              {detailValues}
+              {file && detailSources.length > 0 && (
+                <div className="sourceList">
+                  <h3>Origem dos valores</h3>
+                  {detailSources.map((key) => {
+                    const region = evidence[key].area!;
+                    return (
+                      <details key={key}>
+                        <summary>
+                          {sources[key]} · pág. {region.page}
+                        </summary>
+                        <Region file={file} area={region} />
+                      </details>
+                    );
+                  })}
+                </div>
+              )}
+            </details>
           )}
         </section>
       )}
+      {b.total != null &&
+        b.consumed == null &&
+        (b.offset != null || evidence.consumed?.status === "ambíguo") &&
+        !skip &&
+        mode === "idle" && (
+          <section className="card stack paperOnlyScreen">
+            {evidence.consumed?.status === "ambíguo" && (
+              <p>
+                Encontrei leituras diferentes. Confira o consumo na tabela do
+                medidor.
+              </p>
+            )}
+            {question("consumed")}
+            <button className="link" onClick={() => dismiss(true)}>
+              Não sei agora
+            </button>
+          </section>
+        )}
       {copy.why && (
         <section className="card answer">
           <h2>
@@ -533,11 +648,25 @@ export default function Answer(props: Props) {
             }}
           >
             <SunMedium />
-            {a.savings ? "Rever geração" : "Quanto eu economizei?"}
+            {a.savings ? "Rever geração" : "Estimar economia total"}
           </button>
         ) : (
           <>
-            <h2>Quanto eu economizei?</h2>
+            <h2>Estimar economia total</h2>
+            <p>
+              {credit != null
+                ? "A conta mostra o desconto pelos créditos. "
+                : ""}
+              Para incluir a energia das placas que você usou direto em casa,
+              precisamos saber quanto elas geraram nesse período.
+            </p>
+            {differentBases(b) && !a.savings && (
+              <small>
+                Os impostos têm bases diferentes. Com a geração, podemos
+                calcular o consumo em kWh. Para estimar o valor em reais, faltam
+                as regras de impostos e iluminação sem solar.
+              </small>
+            )}
             {missing && (b.profile === "shared" || b.profile === "battery") ? (
               <p>
                 {unavailable} Você pode alterar o tipo de instalação em Corrigir
@@ -557,7 +686,8 @@ export default function Answer(props: Props) {
               <>
                 {(!b.profile || b.profile !== "local") && (
                   <label>
-                    Como você usa a energia solar?
+                    Este imóvel usa bateria ou divide créditos com outros
+                    imóveis?
                     <select
                       name="profile"
                       value={profile ?? ""}
@@ -568,13 +698,9 @@ export default function Answer(props: Props) {
                       }
                     >
                       <option value="">Escolha uma opção</option>
-                      <option value="local">
-                        Um imóvel, sem bateria ou divisão de créditos
-                      </option>
+                      <option value="local">Não</option>
                       <option value="battery">Tenho bateria</option>
-                      <option value="shared">
-                        Divido créditos com outros imóveis
-                      </option>
+                      <option value="shared">Divido créditos</option>
                     </select>
                   </label>
                 )}
@@ -611,11 +737,10 @@ export default function Answer(props: Props) {
                 ) : profile === "local" ? (
                   <form className="stack" onSubmit={calculate}>
                     <label>
-                      Quanto suas placas geraram de {date(b.start!)} a{" "}
-                      {date(b.end!)}?
+                      Quanto suas placas geraram de {period!.from.slice(0, 5)} a{" "}
+                      {period!.through.slice(0, 5)}?
                       <small>
-                        No aplicativo do inversor, selecione essas datas e copie
-                        a geração total em kWh.
+                        Veja a geração em kWh no aplicativo das placas
                       </small>
                       <input
                         name="kwh"
@@ -638,7 +763,7 @@ export default function Answer(props: Props) {
               </>
             )}
             <button className="link" onClick={() => modeSet("idle")}>
-              Continuar sem informar
+              Não sei agora
             </button>
           </>
         )}
@@ -724,6 +849,12 @@ export default function Answer(props: Props) {
             ))}
           </details>
         )}
+        {saved && !file && !b.solarCredits && (
+          <p className="reread">
+            Para conferir os lançamentos originais, toque em “Escolher outra
+            fatura” e abra o PDF deste mês novamente.
+          </p>
+        )}
         {file && (
           <details>
             <summary>
@@ -769,8 +900,9 @@ export default function Answer(props: Props) {
       <aside className="print">
         {b.profile && b.profile !== "local" && <p>{unavailable}</p>}
         <h2>Relatório mensal</h2>
+        {detailValues}
         <Charges bill={b} />
-        {measurements(b)}
+        {measurements({ ...b, injected: undefined })}
         <Numbers data={a} />
         {a.savings && a.memory?.steps.map((v, i) => <small key={i}>{v}</small>)}
       </aside>

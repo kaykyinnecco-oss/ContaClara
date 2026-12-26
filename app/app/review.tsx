@@ -1,6 +1,12 @@
 "use client";
 import { useState } from "react";
-import { labels, readingSchema, type Reading, type Charge } from "@/lib/bill";
+import {
+  differentBases,
+  labels,
+  readingSchema,
+  type Reading,
+  type Charge,
+} from "@/lib/bill";
 import type { Draft } from "@/lib/reader";
 import type { Provider } from "@/lib/national";
 import { Check } from "lucide-react";
@@ -68,6 +74,20 @@ export default function Review({
       const readings = Object.fromEntries(
         Object.keys(kwhFields).map((k) => [k, number(f, k)]),
       );
+      const energy = cents(f, "credit-energy"),
+        grid = cents(f, "credit-grid");
+      if ((energy == null) !== (grid == null))
+        throw Error(
+          "Informe os dois abatimentos ou deixe os dois campos em branco.",
+        );
+      if (
+        energy != null &&
+        grid != null &&
+        (energy <= 0 || grid <= 0 || readings.offset === 0)
+      )
+        throw Error(
+          "Confira a compensação e os descontos. Informe os abatimentos sem o sinal de menos.",
+        );
       const input = {
         unit,
         month: f.get("month") || undefined,
@@ -75,6 +95,9 @@ export default function Review({
         end: f.get("end") || undefined,
         consumed: number(f, "consumed"),
         taxes: b.taxes,
+        solarCredits:
+          energy != null && grid != null ? { energy, grid } : undefined,
+        taxBases: b.taxBases,
         generation:
           b.start === f.get("start") &&
           b.end === f.get("end") &&
@@ -250,6 +273,10 @@ export default function Review({
             Copie os itens do faturamento. Não some novamente impostos que já
             fazem parte do preço.
           </small>
+          <small>
+            Informe os valores líquidos de energia e uso da rede, com os
+            descontos já aplicados.
+          </small>
           {(Object.keys(labels) as Charge[])
             .filter((k) => k !== "pending")
             .map((k) => (
@@ -264,6 +291,25 @@ export default function Review({
                 />
               </label>
             ))}
+          <h3>Descontos solares</h3>
+          <small>
+            Copie os dois abatimentos sem o sinal de menos. Eles não serão
+            descontados de novo.
+          </small>
+          {(["energy", "grid"] as const).map((k) => (
+            <label key={k}>
+              {k === "energy"
+                ? "Crédito de energia (TE)"
+                : "Crédito de uso da rede (TUSD)"}
+              <input
+                name={"credit-" + k}
+                inputMode="decimal"
+                defaultValue={value(
+                  b.solarCredits ? b.solarCredits[k] / 100 : undefined,
+                )}
+              />
+            </label>
+          ))}
         </div>
       </details>
       <details>
@@ -298,44 +344,54 @@ export default function Review({
               ))}
             </select>
           </label>
-          <small>
-            Se não souber como os impostos e a iluminação são cobrados, deixe os
-            próximos campos em branco. Você ainda verá seu resumo.
-          </small>
-          <label>
-            Tributos efetivos (%)
-            <input
-              name="taxPercent"
-              inputMode="decimal"
-              defaultValue={value(b.taxPercent)}
-            />
-            <small>
-              Informe o percentual conjunto de ICMS, PIS e Cofins apenas se
-              incidirem sobre a mesma base de energia sem solar. Se houver
-              faixas ou dúvida, deixe em branco.
-            </small>
-          </label>
-          <label>
-            Lançamentos avulsos (R$)
-            <input
-              name="extra"
-              inputMode="decimal"
-              defaultValue={b.extra == null ? "" : value(b.extra / 100)}
-            />
-            <small>
-              Some multas, parcelamentos e doações. Se não houver, preencha 0.
-            </small>
-          </label>
-          <label className="check">
-            <input
-              name="constant"
-              type="checkbox"
-              defaultChecked={b.constant}
-            />
-            Confirmo que, sem energia solar, haveria uma única alíquota de
-            impostos, sem benefícios ou faixas, e a iluminação pública teria
-            valor fixo.
-          </label>
+          {differentBases(b) ? (
+            <p>
+              Os tributos têm bases diferentes nesta fatura. Não é possível usar
+              um percentual único para projetar a conta sem solar.
+            </p>
+          ) : (
+            <>
+              <small>
+                Se não souber como os impostos e a iluminação são cobrados,
+                deixe os próximos campos em branco. Você ainda verá seu resumo.
+              </small>
+              <label>
+                Tributos efetivos (%)
+                <input
+                  name="taxPercent"
+                  inputMode="decimal"
+                  defaultValue={value(b.taxPercent)}
+                />
+                <small>
+                  Informe o percentual conjunto de ICMS, PIS e Cofins apenas se
+                  incidirem sobre a mesma base de energia sem solar. Se houver
+                  faixas ou dúvida, deixe em branco.
+                </small>
+              </label>
+              <label>
+                Lançamentos avulsos (R$)
+                <input
+                  name="extra"
+                  inputMode="decimal"
+                  defaultValue={b.extra == null ? "" : value(b.extra / 100)}
+                />
+                <small>
+                  Some multas, parcelamentos e doações. Se não houver, preencha
+                  0.
+                </small>
+              </label>
+              <label className="check">
+                <input
+                  name="constant"
+                  type="checkbox"
+                  defaultChecked={b.constant}
+                />
+                Confirmo que, sem energia solar, haveria uma única alíquota de
+                impostos, sem benefícios ou faixas, e a iluminação pública teria
+                valor fixo.
+              </label>
+            </>
+          )}
         </div>
       </details>
       {error && <p role="alert">{error}</p>}

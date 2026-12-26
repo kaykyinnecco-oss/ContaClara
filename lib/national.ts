@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Bill } from "./bill";
+import { differentBases, type Bill } from "./bill";
 export type Provider = {
   cnpj: string;
   agency: {
@@ -57,6 +57,10 @@ export function national(b: Bill, r?: Rates): Memory {
       b.profile === "battery"
         ? "Com bateria, é preciso conhecer as cargas, descargas e perdas do ciclo."
         : "Para rateio é preciso conferir os créditos distribuídos a cada unidade.",
+    );
+  if (differentBases(b))
+    return stop(
+      "Os impostos usam bases diferentes. Para estimar o total em reais, faltam as regras de tributação e de iluminação pública sem energia solar.",
     );
   const blocks = new Map<Period, number>(),
     months = new Map<string, number>();

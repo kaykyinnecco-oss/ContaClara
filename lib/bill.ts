@@ -47,6 +47,19 @@ const fields = z.strictObject({
   rate: z.number().positive().max(20).optional(),
   generation: kwh.optional(),
   rememberProfile: z.boolean().optional(),
+  solarCredits: z
+    .strictObject({
+      energy: cents.positive(),
+      grid: cents.positive(),
+    })
+    .optional(),
+  taxBases: z
+    .strictObject({
+      pis: cents.optional(),
+      cofins: cents.optional(),
+      icms: cents.optional(),
+    })
+    .optional(),
   taxes: z
     .strictObject({
       pis: cents.optional(),
@@ -55,6 +68,19 @@ const fields = z.strictObject({
     })
     .optional(),
 });
+export function differentBases(b: Pick<Reading, "taxBases">) {
+  return (
+    new Set(Object.values(b.taxBases ?? {}).filter((v) => v != null)).size > 1
+  );
+}
+export function cycle(start: string, end: string) {
+  const first = Date.parse(start) + 86400000;
+  return {
+    from: date(new Date(first).toISOString().slice(0, 10)),
+    through: date(end),
+    days: (Date.parse(end) - first) / 86400000 + 1,
+  };
+}
 export function matchesMonth(ref: string, end: string) {
   const diff = months(ref) - months(end.slice(0, 7));
   return diff === 0 || diff === 1;
@@ -168,6 +194,7 @@ export function estimate(b: Bill, r?: Rule) {
   if (
     !r ||
     !r.verified ||
+    differentBases(b) ||
     r.distributor !== b.distributor ||
     r.category !== b.category ||
     !b.city ||
@@ -225,6 +252,7 @@ export function explain(b: Bill, prev?: Bill, rule?: Rule, memory?: Memory) {
     physical &&
     memory?.without != null &&
     memory.without > 0 &&
+    !differentBases(b) &&
     memory.saved != null &&
     memory.percent != null &&
     memory.saved === memory.without - (b.total - (b.extra ?? 0)) &&

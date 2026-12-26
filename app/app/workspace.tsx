@@ -259,6 +259,13 @@ export default function Workspace() {
             status: b.charges?.[key] == null ? "ausente" : "confirmado",
           };
       }
+      for (const k of ["energy", "grid"] as const)
+        if (b.solarCredits?.[k] !== current?.bill.solarCredits?.[k]) {
+          sources["credit-" + k] = {
+            ...sources["credit-" + k],
+            status: b.solarCredits ? "confirmado" : "ausente",
+          };
+        }
       track(sources);
       remember(persist);
       select(result.current);

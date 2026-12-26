@@ -266,7 +266,19 @@ export async function readLayout(
         l.y >= header.y - 26 &&
         l.parts.some((c) => /^\d{4,14}\s*\/\s*\d{4,14}$/.test(c.text)),
     );
-  let creditUse: { qty: number; cell: Cell } | undefined;
+  const solarCredits: Partial<Record<"energy" | "grid", number>> = {};
+  const taxBases: NonNullable<Reading["taxBases"]> = {};
+  const postedRows = new Set<string>();
+  let baseColumn: Cell | undefined;
+  const embedded = [
+    ["offset", /\bSALDO UTILIZADO NO MES\s*:?\s*([\d.,]+)\s*KWH\b/],
+    ["balance", /\bSALDO ATUALIZADO\s*:?\s*([\d.,]+)\s*KWH\b/],
+    [
+      "expiring",
+      /\bCREDITOS A (?:EXPIRAR|VENCER) NO PROXIMO MES\s*:?\s*([\d.,]+)\s*KWH\b/,
+    ],
+    ["injected", /\bENERGIA INJETADA HFP NO MES\s*:?\s*([\d.,]+)\s*KWH\b/],
+  ] as const;
   const meterValues = new Map<string, { qty: number; cell: Cell }[]>();
   let page = 0,
     valueColumn: Cell | undefined,
@@ -280,7 +292,7 @@ export async function readLayout(
       s = l.text;
     if (page !== l.page) {
       page = l.page;
-      valueColumn = taxColumn = undefined;
+      valueColumn = taxColumn = baseColumn = undefined;
       historyX = Infinity;
       inHistory = false;
     }
@@ -304,6 +316,19 @@ export async function readLayout(
     if (/MEDICAO|ITENS DA FATURA|TOTAL A PAGAR/.test(s)) inHistory = false;
     const history = p.find((t) => /^CONSUMO *\/ *KWH/.test(t.text));
     if (history && p.length > 1) historyX = history.x - 32;
+    if (!inHistory)
+      for (const [key, pattern] of embedded) {
+        const found = pattern.exec(s);
+        if (!found) continue;
+        const target =
+          p.find((t) => pattern.test(t.text)) ??
+          p.find((t) => t.text.includes(found[1])) ??
+          c;
+        const qty = found[1].includes(",")
+          ? decimal(found[1])
+          : Number(found[1]);
+        put(key, qty, target);
+      }
     if (page === 1 && !inHistory) {
       if (
         (headings && headings.y >= l.y && headings.y - l.y < 24) ||
@@ -462,8 +487,15 @@ export async function readLayout(
       }
     }
 
-    if (/TRIBUTOS/.test(s) && p.some((t) => t.text === "VALOR"))
+    if (/TRIBUTOS/.test(s) && p.some((t) => t.text === "VALOR")) {
       taxColumn = p.find((t) => t.text === "VALOR");
+      baseColumn = p.find(
+        (t) =>
+          /^BASE\b/.test(t.text) &&
+          t.x < taxColumn!.x &&
+          t.x > taxColumn!.x - 95,
+      );
+    }
     if (/QUANT|PRECO/.test(s) && p.some((t) => /^VALOR\b/.test(t.text)))
       valueColumn = p.find((t) => /^VALOR\b/.test(t.text));
     const taxLabel = p.find(
@@ -484,6 +516,16 @@ export async function readLayout(
           : taxLabel.text === "COFINS"
             ? "cofins"
             : "icms";
+        const base =
+          baseColumn &&
+          p.find(
+            (t) =>
+              /^[\d.]+,\d\d$/.test(t.text) &&
+              t.x > taxLabel.x &&
+              t.x < v.x &&
+              Math.abs(t.x - baseColumn!.x) < 12,
+          );
+        if (base) taxBases[key] = cents(base.text);
         taxes[key] = cents(v.text);
         source(key, v);
       }
@@ -503,7 +545,9 @@ export async function readLayout(
     const posted = /\b(?:HFP|FP|PONTA|UNICO|UNICA)\b/.exec(text);
     if (
       posted &&
-      /ATIVA|KWH|CONSUMO|INJETADA|INJECAO/.test(text) &&
+      (/ATIVA|KWH|CONSUMO|INJETADA|INJECAO/.test(text) ||
+        (rio && text.match(dates)?.length === 2)) &&
+      !/NO MES|SALDO/.test(text) &&
       !/\b(?:TE|TUSD)\b/.test(text)
     ) {
       const parts =
@@ -512,8 +556,12 @@ export async function readLayout(
           .replace(dates, "")
           .match(/-?[\d]+(?:[.,]\d+)*/g) ?? [];
       if (parts.length >= 4) {
-        const [old, now, factor, qty] = parts.map(meterNumber),
-          field = /INJETADA|INJECAO/.test(text) ? "injected" : "consumed";
+        const [old, now, factor, qty] = parts.map((n, i) =>
+            i < 2 ? meterNumber(n) : n.includes(",") ? decimal(n) : Number(n),
+          ),
+          field = /INJETADA|INJECAO|\bINJ\b/.test(text)
+            ? "injected"
+            : "consumed";
         if (
           old >= 0 &&
           factor > 0 &&
@@ -521,12 +569,30 @@ export async function readLayout(
           Math.abs((now - old) * factor - qty) < 0.011
         ) {
           const entries = meterValues.get(field) ?? [];
-          entries.push({ qty, cell: c });
+          const label =
+            main.find((t) => /ENERGIA (ATIVA|INJETADA)/.test(t.text)) ??
+            main.find((t) => /\bHFP\b/.test(t.text)) ??
+            c;
+          const last = main.at(-1)!;
+          entries.push({
+            qty,
+            cell: { ...label, width: last.x + last.width - label.x },
+          });
           meterValues.set(field, entries);
-        } else source(field, c, "ambíguo");
+        } else
+          source(
+            field,
+            main.find((t) => /ENERGIA (?:ATIVA|INJETADA)/.test(t.text)) ?? c,
+            "ambíguo",
+          );
         continue;
       }
     }
+    if (
+      /ENERGIA ATIVA - KWH|CONSUMO DA REDE/.test(text) &&
+      !/\b(?:TE|TUSD)\b/.test(text)
+    )
+      hint("consumed", c);
     const descriptor = quantities.find(([, rx]) => rx.test(text));
     if (descriptor) {
       const [k, rx] = descriptor;
@@ -543,33 +609,45 @@ export async function readLayout(
           source(k, c, "ambíguo");
           continue;
         }
-        if (text.startsWith("SALDO UTILIZADO NO MES")) {
-          creditUse = { qty: decimal(quantity.replace("-", "")), cell: c };
+        if (
+          text.startsWith("SALDO UTILIZADO NO MES") &&
+          /KWH/.test(text) &&
+          evidence.offset.area
+        )
           continue;
-        }
         put(
           k,
-          Math.abs(decimal(quantity.replace("-", ""))),
+          Math.abs(meterNumber(quantity.replace("-", ""))),
           m ? c : near[0].parts[0],
         );
         continue;
       }
-      if (
-        k === "consumed" &&
-        /^(?:ENERGIA ATIVA (?:FORNECIDA|CONSUMIDA)|CONSUMO (?:DA REDE|MEDIDO))/.test(
-          text,
-        )
-      ) {
-        const value = text.match(/\bKWH\s+([\d.]+(?:,\d+)?)\s/);
-        if (value) put("consumed", decimal(value[1]), c);
-      }
+      // Tariff quantities are billed slices, never a physical meter reading.
       if (k === "offset" && /\b(?:TE|TUSD)\b/.test(text)) {
         const q = text.match(/\bKWH\s+(-?[\d.]+(?:,\d+)?-?)\s/);
-        if (q) put("offset", decimal(q[1].replace("-", "")), c);
+        if (q) put("offset", meterNumber(q[1].replace("-", "")), c);
       }
     }
     const k = charge(text);
-    if (!k || /INCLUS[OA]|INFORMAC[AO]/.test(text)) continue;
+    if (!k || /INCLUS[OA]|INFORMAC[AO]|SUBTOTAL/.test(text)) continue;
+    const eligible =
+      (k === "energy" || k === "grid") &&
+      /^ENERGIA (?:(?:ATV|ATIVA) )?(?:INJ(?:ETADA)?|COMPENSADA)\b/.test(text) &&
+      /\b(?:TE|TUSD)\b/.test(text) &&
+      !/ESTORNO|MULTA|JUROS|CANCELAMENTO|REVERSAO/.test(text);
+    if (eligible) {
+      const grade = text.match(/\bGD\s*([123]|I{1,3})\b/)?.[1];
+      if (grade)
+        put(
+          "gd",
+          grade === "1" || grade === "I"
+            ? "I"
+            : grade === "2" || grade === "II"
+              ? "II"
+              : "III",
+          c,
+        );
+    }
     const col =
       valueColumn &&
       main.find(
@@ -580,20 +658,41 @@ export async function readLayout(
           ) < 11,
       );
     const tariff = text.match(
-      /\bKWH\s+-?[\d.,]+-?\s+[\d.,]+\s+(-?[\d.]+,\d\d-?)(?:\s|$)/,
+      /\bKWH\s+-?[\d.,]+-?\s+-?[\d.,]+-?\s+(-?[\d.]+,\d\d-?)(?:\s|$)/,
     )?.[1];
     const fields = text.match(amounts);
+    if (eligible && valueColumn && !col && main.length > 1) continue;
     const v =
       col?.text ??
       tariff ??
       (fields?.length === 1 && !/KWH/.test(text) ? fields[0] : undefined);
     if (v) {
-      charges[k] = (charges[k] ?? 0) + cents(v);
+      const value = cents(v);
+      if ((k === "energy" || k === "grid") && /\b(?:TE|TUSD)\b/.test(text)) {
+        const fingerprint =
+          text.split(/\bKWH\b/)[0] +
+          "|" +
+          meterNumber(text.match(/\bKWH\s+(-?[\d.,]+)/)?.[1] ?? "") +
+          "|" +
+          value;
+        if (postedRows.has(fingerprint)) continue;
+        postedRows.add(fingerprint);
+      }
+      if (
+        eligible &&
+        value < 0 &&
+        (col || tariff) &&
+        (k === "energy" || k === "grid")
+      ) {
+        solarCredits[k] = (solarCredits[k] ?? 0) - value;
+        const end = col ?? c;
+        source("credit-" + k, { ...c, width: end.x + end.width - c.x });
+      }
+      charges[k] = (charges[k] ?? 0) + value;
       source(k, col ?? c);
     }
   }
-  if (data.offset == null && creditUse)
-    put("offset", creditUse.qty, creditUse.cell);
+
   for (const [field, values] of meterValues)
     for (const v of values)
       put(field as "consumed" | "injected", v.qty, v.cell);
@@ -622,6 +721,19 @@ export async function readLayout(
   for (const key of Object.keys(evidence) as (keyof Reading)[])
     if (evidence[key].status === "ambíguo") delete data[key];
   if (Object.keys(taxes).length) data.taxes = taxes;
+  if (Object.keys(taxBases).length) data.taxBases = taxBases;
+  if (
+    solarCredits.energy &&
+    solarCredits.grid &&
+    data.offset !== 0 &&
+    data.consumed !== 0
+  ) {
+    data.solarCredits = {
+      energy: solarCredits.energy,
+      grid: solarCredits.grid,
+    };
+    evidence.solarCredits = { status: "calculado" };
+  }
   data.charges = charges;
   for (const [k, v] of Object.entries(data)) {
     const key = k as keyof Reading;
