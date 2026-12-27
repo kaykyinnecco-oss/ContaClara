@@ -44,6 +44,32 @@ insert into auth.sessions values ('${sa}','${owner}'), ('${sb}','${other}');`);
       (e) => e.code === "23514",
     );
   }
+  const guardKey = randomUUID() + randomUUID();
+  await db.query(
+    "insert into cc_private.auth_config(digest) values(sha256(convert_to($1,'UTF8')))",
+    [guardKey],
+  );
+  await db.exec("set role anon");
+  const limit = async (kind) =>
+    (
+      await db.query(
+        "select public.auth_guard($1,repeat('a',64),repeat('b',64)) as delay",
+        [kind],
+      )
+    ).rows[0].delay;
+  await assert.rejects(limit("send"));
+  await db.exec(
+    "set request.headers='" + JSON.stringify({ "x-cc-auth": guardKey }) + "'",
+  );
+  assert.equal(await limit("send"), 0);
+  assert.ok((await limit("send")) > 0);
+  for (let i = 0; i < 6; i++) assert.equal(await limit("verify"), 0);
+  assert.ok((await limit("verify")) > 0);
+  await db.exec(
+    "reset role;update cc_private.auth_limits set until_at=now();set role anon",
+  );
+  assert.equal(await limit("send"), 0);
+  await db.exec("reset role");
   const key = randomUUID() + randomUUID();
   await db.query(
     "insert into cc_private.billing_credentials(key_hash) values(sha256(convert_to($1,'UTF8')))",

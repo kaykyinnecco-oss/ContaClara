@@ -1,3 +1,4 @@
+import { codes, canChange } from "@/lib/auth-flow";
 import { salesEnabled, cycleId } from "@/lib/payments";
 import { Brand } from "@/components/common";
 import Login from "./login";
@@ -20,7 +21,12 @@ export default async function Page({
   const cycle = salesEnabled ? cycleId(q.plano) : undefined;
   if (!q.nova && !q.erro && !q.recuperar && user)
     redirect("/assinatura" + (cycle ? "?plano=" + cycle : ""));
-  const change = q.nova === "1" && !!user;
+  const change =
+    q.nova === "1" &&
+    !!user &&
+    (await canChange(
+      (await user.db.auth.getSession()).data.session?.access_token,
+    ));
   const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
@@ -29,12 +35,13 @@ export default async function Page({
         initial={
           change
             ? "change"
-            : q.recuperar === "1" || error
+            : q.recuperar === "1" || !!q.nova
               ? "reset"
-              : cycle
+              : cycle && !q.login && !error
                 ? "signup"
                 : "login"
         }
+        codes={codes}
         error={error}
         cycle={cycle}
         signup={salesEnabled}

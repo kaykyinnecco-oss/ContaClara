@@ -1,3 +1,4 @@
+import { allowChange } from "@/lib/auth-flow";
 import { siteOrigin } from "@/lib/auth-origin";
 import { backend, account } from "@/lib/backend";
 
@@ -24,5 +25,6 @@ export async function POST(req: Request) {
     await db.auth.signOut({ scope: "local" });
     return reject();
   }
+  await allowChange(result.data.session.access_token);
   return Response.json({ ok: true });
 }

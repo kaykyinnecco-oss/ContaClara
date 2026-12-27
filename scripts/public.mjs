@@ -227,7 +227,11 @@ for (const [engine, opts] of engines) {
             .evaluate((e) => e === document.activeElement),
         );
         await page.getByText("Esqueci minha senha").click();
-        await page.getByText("Enviar link").waitFor();
+        await page
+          .getByText(
+            process.env.EXPECT_OTP === "true" ? "Enviar código" : "Enviar link",
+          )
+          .waitFor();
         await checkPage(page);
         await page.getByText("Voltar para entrar").click();
       }
@@ -255,10 +259,17 @@ for (const [engine, opts] of engines) {
             : 403,
       );
     }
+    await page.goto(origin + "/auth/callback?error=access_denied");
+    await page.getByRole("heading", { name: "Entrar", exact: true }).waitFor();
+    await page.getByText(/Se já confirmou seu e-mail/).waitFor();
     await page.goto(origin + "/auth/callback?recuperar=1&error=access_denied");
     await page.getByText(/Esse link venceu/).waitFor();
     await page.goto(origin + "/entrar?recuperar=1");
-    await page.getByText("Enviar link").waitFor();
+    await page
+      .getByText(
+        process.env.EXPECT_OTP === "true" ? "Enviar código" : "Enviar link",
+      )
+      .waitFor();
     await checkPage(page);
     for (const path of ["/suporte", "/privacidade", "/termos"]) {
       const response = await page.goto(origin + path);

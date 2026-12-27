@@ -1529,3 +1529,9 @@ dialog .history small {
     padding-right: 44%;
   }
 }
+/* Keep controls still as the next authentication step appears under the pointer. */
+.auth .btn:not(:disabled):hover,
+.auth .secondary:hover {
+  transform: none;
+  filter: brightness(0.97);
+}
