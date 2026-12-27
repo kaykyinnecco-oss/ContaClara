@@ -76,6 +76,7 @@ const log = [];
 const commercial = process.argv.includes("--commercial");
 const otp = process.argv.includes("--otp");
 let enabled = false;
+let contract = null;
 let used = false,
   duplicate = false,
   resends = 0;
@@ -125,7 +126,7 @@ const api = createServer(async (req, res) => {
       expires_in: 3600,
     });
   if (p === "/auth/v1/user" || p === "/auth/v1/signup") return respond(user);
-  if (p === "/rest/v1/rpc/billing_command") return respond(null);
+  if (p === "/rest/v1/rpc/billing_command") return respond(contract);
   if (p === "/rest/v1/rpc/check_owner_access") return respond(enabled);
   if (typography && typography.fixture(req, url, respond)) return;
   if (p === "/rest/v1/summaries" && req.method !== "GET") writes++;
@@ -137,7 +138,8 @@ const api = createServer(async (req, res) => {
     ].includes(p)
   )
     return respond([]);
-  if (p === "/rest/v1/subscriptions") return respond([]);
+  if (p === "/rest/v1/subscriptions")
+    return respond(contract ? [{ user_id: user.id }] : []);
   if (p === "/rest/v1/plans") return respond(plans);
   return respond({});
 });
@@ -191,6 +193,35 @@ async function testAuth() {
     } catch {
       await new Promise((r) => setTimeout(r, 250));
     }
+  }
+  if (process.env.MOBILE_AUDIT) {
+    const { audit } = await import("./mobile.mjs");
+    return audit({
+      base,
+      page,
+      click,
+      fill,
+      otp,
+      valid,
+      reset: (type) => {
+        purpose = type;
+        used = false;
+      },
+      subscribe: () => {
+        contract = {
+          ref: randomUUID(),
+          cycle: "solar-annual",
+          cents: 11880,
+          payment: "paid",
+          state: "authorized",
+          paid_until: "2028-01-15T12:00:00Z",
+          next_charge: "2028-01-15T12:00:00Z",
+        };
+      },
+      enable: () => {
+        enabled = true;
+      },
+    });
   }
   if (otp) {
     const verify = async (value) => {

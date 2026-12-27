@@ -1430,3 +1430,80 @@ footer nav {
 .home #plano .cycles .choose:hover {
   filter: brightness(0.95);
 }
+@media screen and (max-width: 600px) {
+  .home .hero header {
+    padding: max(0.75rem, env(safe-area-inset-top)) 0 0.5rem;
+  }
+  .home .hero .stage {
+    padding-block: clamp(0.75rem, 2svh, 1.25rem) 1.25rem;
+  }
+  .home .hero h1 {
+    font-size: clamp(1.9rem, 8.9vw, 2.45rem);
+    line-height: 1.04;
+  }
+  .home .pitch p {
+    font-size: 1rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+  .home .pitch .btn,
+  .home #plano .cycles .choose {
+    min-height: 50px;
+    font-size: 1.0625rem;
+  }
+  .home .section {
+    padding-block: clamp(2.25rem, 5.25svh, 3.25rem);
+  }
+  .home .section h2,
+  .home #plano h2 {
+    font-size: clamp(1.85rem, 8.2vw, 2.3rem);
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  .home .sectionTitle {
+    margin-bottom: 1.125rem;
+  }
+  .home .slides {
+    max-width: 23rem;
+  }
+  .home .slide span {
+    font-size: 1rem;
+    padding-block: 0.75rem;
+  }
+  .home .controls {
+    margin-top: 0.75rem;
+  }
+  .home .steps {
+    gap: 1rem;
+  }
+  .home .steps article {
+    padding-top: 0.875rem;
+  }
+  .home .chart,
+  .home .savings dl {
+    border-radius: var(--mobile-radius);
+  }
+  .home .story p,
+  .home .faq p,
+  .home .steps p {
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+  .home .faq summary {
+    padding-block: 0.875rem;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+  }
+  .home footer .wrap {
+    padding: 1.5rem 0 max(1rem, env(safe-area-inset-bottom));
+    gap: 1rem;
+  }
+  .home footer nav a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .home #plano .cycles .choose:active {
+    transform: none;
+    filter: brightness(0.93);
+  }
+}

@@ -69,15 +69,15 @@ export default async function Subscription({
               {annual ? "por ano" : "por mês"}
               <p>
                 {annual
-                  ? "Uma cobrança integral a cada 12 meses. Equivale a " +
+                  ? "Cobrança anual integral. Equivale a " +
                     money(prices!.annual.equivalentMonthlyCents) +
                     " por mês."
                   : "Uma cobrança a cada mês."}
               </p>
             </div>
             <p>
-              Renovação automática até você cancelar. A análise de faturas é
-              liberada após a confirmação do pagamento integral.
+              Renovação automática até você cancelar. Acesso após confirmação do
+              pagamento integral.
             </p>
             <p className="safe">
               <ShieldCheck /> Você escolhe o meio de pagamento no Mercado Pago.

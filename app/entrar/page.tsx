@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { codes, canChange } from "@/lib/auth-flow";
 import { salesEnabled, cycleId } from "@/lib/payments";
 import { Brand } from "@/components/common";
@@ -30,7 +32,12 @@ export default async function Page({
   const error = !!q.erro || (!!q.nova && !change);
   return (
     <main className="auth">
-      <Brand />
+      <header className="authHeader">
+        <Link href="/" aria-label="Voltar ao início" className="mobileReturn">
+          <ArrowLeft />
+        </Link>
+        <Brand />
+      </header>
       <Login
         initial={
           change

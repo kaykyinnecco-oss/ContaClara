@@ -163,8 +163,12 @@ export default function Login({
     }
   }
   return (
-    <section className="card stack">
-      <h1>
+    <section
+      className="card stack"
+      data-step={sent ? "sent" : mode}
+      aria-busy={busy}
+    >
+      <h1 aria-live="polite">
         {sent
           ? codes
             ? mode === "reset"
@@ -177,7 +181,7 @@ export default function Login({
         <>
           <p>
             {codes
-              ? "Digite o código recebido no e-mail abaixo para continuar."
+              ? "Digite o código recebido em"
               : "Se a solicitação puder ser atendida, abra o link neste mesmo navegador."}
             <strong style={{ display: "block", overflowWrap: "anywhere" }}>
               {email}
@@ -207,6 +211,7 @@ export default function Login({
                   }}
                   maxLength={6}
                   placeholder="000000"
+                  aria-describedby={msg ? "codeFeedback" : undefined}
                   style={{
                     fontSize: "clamp(1.5rem,7vw,2rem)",
                     letterSpacing: ".17em",
@@ -239,8 +244,12 @@ export default function Login({
               </button>
             </form>
           )}
-          {msg && <p role="alert">{msg}</p>}
-          <p>
+          {msg && (
+            <p id="codeFeedback" role="alert">
+              {msg}
+            </p>
+          )}
+          <p className="deliveryTip">
             Confira também o spam.{" "}
             {mode === "signup"
               ? "Se já criou uma conta, entre com sua senha."
@@ -253,19 +262,23 @@ export default function Login({
       ) : (
         <>
           {mode === "login" && (
-            <p>Consulte suas faturas e acompanhe sua economia.</p>
+            <p className="intro">
+              Consulte suas faturas e acompanhe sua economia.
+            </p>
           )}
           {cycle && (mode === "login" || mode === "signup") && (
-            <p>
+            <p className="selectedPlan">
               <strong>
                 Plano {cycle === "solar-annual" ? "anual" : "mensal"}
-              </strong>{" "}
-              · Você confirma o valor antes do pagamento.
+              </strong>
+              <span> · Você confirma o valor antes do pagamento.</span>
             </p>
           )}
           {mode === "signup" && (
             <p>
-              Use seu e-mail e crie uma senha de pelo menos 8 caracteres.
+              <span className="passwordHint">
+                Use seu e-mail e crie uma senha de pelo menos 8 caracteres.{" "}
+              </span>
               {codes
                 ? "Você vai precisar de um código para confirmar o e-mail."
                 : "Confirme o e-mail antes de entrar."}
@@ -289,6 +302,9 @@ export default function Login({
                 E-mail
                 <input
                   name="email"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   defaultValue={email}
                   autoComplete="email"
                   type="email"
@@ -338,7 +354,10 @@ export default function Login({
             {mode === "login" && (
               <label className="check">
                 <input type="checkbox" name="remember" />
-                Manter o acesso neste aparelho pessoal
+                <span>
+                  Manter<span className="desktopNote"> o</span> acesso neste
+                  aparelho<span className="desktopNote"> pessoal</span>
+                </span>
               </label>
             )}
             {msg && <p role="alert">{msg}</p>}
@@ -390,7 +409,7 @@ export default function Login({
             : "Voltar para entrar"}
         </button>
       )}
-      <Link href="/" className="link">
+      <Link href="/" className="link authReturn">
         <ArrowLeft />
         Voltar ao início
       </Link>
